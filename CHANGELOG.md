@@ -1,3 +1,23 @@
+## v0.16.6-review — 20 November 2026 — NOT RELEASED
+- Recognize plain 333 and 333i7i8; i7=1 24-hour rainfall occurrence consistency, i8 0–4 reportable cloud-group count.
+- Retain and document new Nh, dry-bulb and min/max checks from review branch.
+- Create review ruleset PDF: new change pages + intact v0.16.5 archived ruleset.
+- Update GitHub Pages ruleset link, UI displayed version, JS/CSS cache tokens. No storage-key changes.
+
+## Unreleased review — Section 3 i7/i8 consistency checks
+
+- Check i8 (0–4) against the count of reportable-cloud 8NsChshs groups, not the sum of cloud cover.
+- Crosscheck the explicitly documented i7=1 rainfall-occurrence meaning with encoded or saved previous-24-hour rain, separating dry contradictions from unavailable evidence.
+- Preserve bare 333 and all other existing rules, history and alarm features. See SECTION3_INDICATOR_CROSSCHECK_REVIEW.md.
+
+## Unreleased review — Section 3 header compatibility
+
+- Recognize either `333` or five-digit `333i7i8` (two numeric indicators) as the Section 3 delimiter.
+- Keep the `i7i8` digits within the header; groups following it are parsed as Section 3 instead of generating false Section 1 duplicate findings.
+- Preserve all existing Section 1, Section 3, rainfall, cloud, temperature, pressure and alarm rules. No browser storage keys changed.
+- Added the reported station 98329 observation and plain-`333` equivalence regression test.
+- This is a review build, not a published or agency-approved release.
+
 # Change log
 
 ## v0.14.3 visibility thresholds
