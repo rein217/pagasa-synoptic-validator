@@ -23,5 +23,12 @@ main > .alarm-toolbar, main > .alarm-reminder{grid-column:1 / -1}
 
 /* Compact phone-friendly code controls, with comfortable tap targets. */
 .code-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
-.code-actions .text-button{min-height:40px;padding:8px 6px;white-space:nowrap}
-@media(max-width:520px){.input-label-row{align-items:flex-start;flex-wrap:wrap}.input-label-row>label{flex-basis:100%}.code-actions{width:100%;justify-content:flex-end;gap:18px}}
+/* Distinct, touch-friendly controls above the SYNOP editor. */
+.code-actions .code-action-button{min-height:44px;padding:10px 16px;border-radius:10px;white-space:nowrap;font-size:.86rem;font-weight:800;line-height:1.2;box-shadow:0 2px 5px rgba(11,45,72,.09);transition:background .16s,border-color .16s,box-shadow .16s,transform .12s}
+.code-actions .copy-action{background:var(--navy);border:1px solid var(--navy);color:#fff}
+.code-actions .copy-action:hover{background:var(--navy2);box-shadow:0 3px 10px rgba(11,45,72,.2)}
+.code-actions .clear-action{background:#fff;border:1.5px solid #8fa5b3;color:var(--navy)}
+.code-actions .clear-action:hover{background:#e9f1f5;border-color:var(--navy)}
+.code-actions .code-action-button:active{transform:translateY(1px)}
+.code-actions .code-action-button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+@media(max-width:520px){.input-label-row{align-items:flex-start;flex-wrap:wrap}.input-label-row>label{flex-basis:100%}.code-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;gap:10px}.code-actions .code-action-button{width:100%;min-height:48px;padding:11px 8px}}

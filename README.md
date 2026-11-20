@@ -11,3 +11,6 @@ This package builds on **main v0.16.5 with the temperature/cloud review and 333i
 Browser localStorage keys are unchanged. Do not confuse this GitHub review with the secondary monthly/Form 4002 site.
 
 See `GITHUB_UPDATE_STEPS_REVIEW.md` for beginner upload and testing steps.
+
+
+October replay changes: see `OCTOBER_TEST_REPORT.md` and `OCTOBER_FIXTURE_EXCERPTS.json`.

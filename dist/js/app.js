@@ -31,7 +31,7 @@ function render(result){
   const label=errors?"Invalid":warnings?"Valid with warnings":"Valid";
   const escaped=s=>String(s).replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
   const decoded=Object.entries(result.decoded).map(([k,v])=>`<div class="decoded-item"><span>${escaped(k)}</span>${escaped(v)}</div>`).join("");
-  const issues=result.issues.map((x,i)=>`<article class="issue ${x.severity}" data-index="${i}" tabindex="0" role="button" aria-label="Select affected code for ${escaped(x.title)}"><div class="issue-top"><div class="issue-title">${escaped(x.title)}</div><span class="severity">${escaped(x.severity)}</span></div><p>${escaped(x.detail)}</p>${x.group?`<code>${escaped(x.group)}</code>`:""}${x.suggestion?`<p class="suggestion">Correction: ${escaped(x.suggestion)}</p>`:""}</article>`).join("");
+  const issues=result.issues.map((x,i)=>`<article class="issue ${x.severity}" data-index="${i}" tabindex="0" role="button" aria-label="Select affected code for ${escaped(x.title)}"><div class="issue-top"><div class="issue-title">${escaped(x.title)}</div><span class="severity">${escaped(x.severity)}</span></div><p>${escaped(x.detail)}</p>${x.group?`<code>${escaped(x.group)}</code>`:""}${x.insertBefore||x.insertAfter?`<p class="insertion-note">Click this finding to position the cursor at the required rainfall-group location.</p>`:""}${x.suggestion?`<p class="suggestion">Correction: ${escaped(x.suggestion)}</p>`:""}</article>`).join("");
   $("results").innerHTML=`<div class="results-head"><h2>Validation result</h2><span class="badge ${state}">${label}</span></div><div class="summary"><div class="metric"><strong>${errors}</strong><span>Errors</span></div><div class="metric"><strong>${warnings}</strong><span>Warnings</span></div><div class="metric"><strong>${result.p.sec1.length+result.p.sec3.length+(result.p.sec5?.length||0)}</strong><span>Data groups checked</span></div></div>${decoded?`<div class="decoded"><h3>Decoded overview</h3><div class="decoded-grid">${decoded}</div></div>`:""}<div class="issues"><h3>Findings and corrections</h3>${issues}</div>`;
 }
 
@@ -40,6 +40,8 @@ function rainfallHours(p){return [0,6,12,18].includes(Number(p.yy.slice(2,4)))?6
 function history(){const h={p3:n($("p3").value),p24:n($("p24").value),rainOccurred:$("rainOccurred").checked};
  const p=parseCode($("synopCode").value),hour=Number(p.yy.slice(2,4));const time=H.timestamp(p,$("obsDate").value);if(time!==null){h.savedWet6=H.wetEvidence(p.station,time-6*3600000,time).length>0;h.savedRain3=H.threeHourReadings(p.station,time-6*3600000,time);h.savedWet24=hour===0&&H.wetEvidence(p.station,time-24*3600000,time).length>0;}
  if(time!==null){
+   h.pressureReference3hTime=time-3*3600000;
+   h.pressureReference24hTime=time-24*3600000;
    h.currentTime=time;
    const previous=H.dryBulb(p.station,time-3*3600000);
    if(previous!==null){h.previousDryBulbTenths=previous;h.previousDryBulbTime=time-3*3600000;}
@@ -55,7 +57,18 @@ function history(){const h={p3:n($("p3").value),p24:n($("p24").value),rainOccurr
    }
  }
  if($("rainOccurred").checked){if(rainfallHours(p)===6)h.rain6=H.rainValue($("rain6").value);else h.rain3=H.rainValue($("rain6").value);}
- if(hour===0){const override=H.rainValue($("rain24").value);const total=H.total(rainfallRows.map((r,i)=>H.rainValue($("rainPeriod"+i)?.value||"")));h.rain24=override||(!total?.needsMeasuredTotal?total:null);h.rain24Sum=total&&!total.needsMeasuredTotal?total:null;}
+ if(hour===0){
+   // The rainfall-review popup is an independent confirmed source. A saved or
+   // entered exact 18–24 UTC amount must not disappear just because the
+   // occurrence checkbox is unticked. Do not infer it from a 24-hour total.
+   const row=rainfallRows.findIndex(r=>r.time===time);
+   const period=row>=0?H.rainValue($("rainPeriod"+row)?.value||""):null;
+   if(period&&!period.invalid&&!h.rain6)h.rain6=period;
+   const override=H.rainValue($("rain24").value);
+   const total=H.total(rainfallRows.map((r,i)=>H.rainValue($("rainPeriod"+i)?.value||"")));
+   h.rain24=override||(!total?.needsMeasuredTotal?total:null);
+   h.rain24Sum=total&&!total.needsMeasuredTotal?total:null;
+ }
  return h;
 }
 
@@ -149,7 +162,16 @@ const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">"
 function highlightCode(){const raw=$("synopCode").value,flags=new Map();if(lastResult&&raw===lastValidatedCode)lastResult.issues.forEach(x=>{if(!["error","warning"].includes(x.severity))return;for(const token of String(x.group||"").match(/[A-Z0-9/]+/g)||[]){if(flags.get(token)!=="error")flags.set(token,x.severity);}});
  const end=raw.indexOf('=');$("codeHighlights").innerHTML=raw.replace(/[^\s=]+|=/g,(token,index)=>{const severity=(end<0||index<end)?flags.get(token):null;return severity?`<mark class="${severity}">${escapeHtml(token)}</mark>`:escapeHtml(token);})+'\n';syncCodeScroll();}
 function syncCodeScroll(){$("codeHighlights").style.width=($("synopCode").clientWidth+2)+"px";$("codeHighlights").scrollTop=$("synopCode").scrollTop;$("codeHighlights").scrollLeft=$("synopCode").scrollLeft;}
-function selectFinding(index){const issue=lastResult?.issues[index];if(!issue||$("synopCode").value!==lastValidatedCode)return;const raw=$("synopCode").value;for(const token of String(issue.group||"").match(/[A-Z0-9/]+/g)||[]){const tokens=[...raw.matchAll(/[^\s=]+|=/g)],hit=tokens.find(m=>m[0]===token);if(hit){const area=$("synopCode");area.focus();area.setSelectionRange(hit.index,hit.index+token.length);const before=raw.slice(0,hit.index),line=before.split('\n').length-1;area.scrollTop=Math.max(0,line*24-24);syncCodeScroll();break;}}}
+function selectFinding(index){const issue=lastResult?.issues[index];if(!issue||$("synopCode").value!==lastValidatedCode)return;const raw=$("synopCode").value;
+ const tokens=[...raw.matchAll(/[^\s=]+|=/g)];
+ // A missing rainfall group cannot itself be highlighted: place the caret
+ // at the existing Section 3/5 boundary where the correction should go.
+ if(issue.insertBefore||issue.insertAfter){
+   const token=issue.insertBefore||issue.insertAfter;
+   const hit=tokens.find(m=>m[0]===token);
+   if(hit){const area=$("synopCode"),at=issue.insertBefore?hit.index:hit.index+token.length;area.focus();area.setSelectionRange(at,at);const line=raw.slice(0,at).split('\n').length-1;area.scrollTop=Math.max(0,line*24-24);syncCodeScroll();return;}
+ }
+ for(const token of String(issue.group||"").match(/[A-Z0-9/]+/g)||[]){const hit=tokens.find(m=>m[0]===token);if(hit){const area=$("synopCode");area.focus();area.setSelectionRange(hit.index,hit.index+token.length);const before=raw.slice(0,hit.index),line=before.split('\n').length-1;area.scrollTop=Math.max(0,line*24-24);syncCodeScroll();break;}}}
 $("results").addEventListener("click",e=>{const card=e.target.closest('[data-index]');if(card)selectFinding(Number(card.dataset.index));});
 $("results").addEventListener("keydown",e=>{if(e.key==='Enter'||e.key===' '){const card=e.target.closest('[data-index]');if(card){e.preventDefault();selectFinding(Number(card.dataset.index));}}});
 $("synopCode").addEventListener("scroll",syncCodeScroll);

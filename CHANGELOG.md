@@ -1,3 +1,6 @@
+## v0.16.6-review - rainfall omission patch (2026-11-21)
+See RAINFALL_OMISSION_REVIEW.md. Targeted Section 3 `7R24R24R24R24` and Section 5 `2RRRR` missing-group errors; evidence-aware warnings; insertion cursor and tests. No deployment.
+
 ## v0.16.6-review — 20 November 2026 — NOT RELEASED
 - Recognize plain 333 and 333i7i8; i7=1 24-hour rainfall occurrence consistency, i8 0–4 reportable cloud-group count.
 - Retain and document new Nh, dry-bulb and min/max checks from review branch.
@@ -78,3 +81,12 @@
 - Reduced `app.js` to webpage controls and result rendering.
 - Added beginner-oriented comments and a ruleset editing guide.
 - Preserved the v0.12 validation behavior and regression examples.
+
+## v0.16.6 October replay diagnostics — 2026-11-21 (review)
+- Reference UTC slots and comparison basis shown for 3h/24h pressure; explicit missing-history guidance.
+- Reportable Section 3 cloud fields decoded; targeted malformed length and Section 5-placement errors.
+- Rainfall omission checks verified against five October log-derived synthetic observations; zero, Trace, dry and unknown regressions maintained.
+- No source data or history storage keys changed; review only.
+
+## v0.16.6 October Replay — Copy/Clear button UI review
+- Prominent filled Copy and outlined Clear buttons at top of code editor; improved tap sizing and keyboard-focus feedback. No changes to validation engine or storage keys.

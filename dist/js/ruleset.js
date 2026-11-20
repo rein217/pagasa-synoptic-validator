@@ -14,7 +14,9 @@ const RULES = window.SYNOP_RULESET_CONFIG;
 
 // Batch 1 — shared helpers used by several checks.
 function addIssue(list, severity, title, detail, group = "", suggestion = "") {
-  list.push({ severity, title, detail, group, suggestion });
+  const issue = { severity, title, detail, group, suggestion };
+  list.push(issue);
+  return issue;
 }
 function pressureValue(code) {
   const raw = Number(code.slice(1)) / 10;
@@ -319,6 +321,16 @@ function validate(raw, history={}) {
   const currentGroup=basis==="stationPressure"?stationGroup:mslpGroup;
   const current=basis==="stationPressure"?stationPressure:mslp;
   decoded["Pressure comparison basis"]=basisLabel;
+  // Reference evidence is diagnostic information, not an invented observation.
+  // Use the exact station/time and the configured comparison basis for both checks.
+  function pressureReference(hours,value){
+    const target=Number.isFinite(history.currentTime)?new Date(history.currentTime-hours*3600000).toISOString().replace('T',' ').slice(0,16)+' UTC':`the observation ${hours} hours earlier (confirm UTC observation date)`;
+    const amount=Number.isFinite(value)?`${Number(value).toFixed(1)} hPa`:'NOT AVAILABLE';
+    return {target,amount,text:`${basisLabel} at ${target}: ${amount}`};
+  }
+  const reference3=pressureReference(3,history.p3),reference24=pressureReference(24,history.p24);
+  decoded['3-hour pressure reference']=reference3.text;
+  if(RULES.schedule.pressure24Hours.includes(observationHour))decoded['24-hour pressure reference']=reference24.text;
   const tend=section1Data.find(g=>/^5[0-8]\d{3}$/.test(g));
   if(tend){
     const a=Number(tend[1]),codedTenths=Number(tend.slice(2)),amount=codedTenths/10;
@@ -330,9 +342,9 @@ function validate(raw, history={}) {
       const positive=deltaTenths>0, negative=deltaTenths<0, unchanged=deltaTenths===0;
       const allowedA=positive?[0,1,2,3]:negative?[5,6,7,8]:[0,4,5];
       const signOk=allowedA.includes(a);
-      if(codedTenths!==expectedTenths) addIssue(issues,"error","5appp amount does not match pressure history",`Current ${basisLabel} minus the 3-hour-earlier ${basisLabel} is ${delta>=0?"+":""}${delta.toFixed(1)} hPa, but ppp reports ${amount.toFixed(1)} hPa. The values must match exactly to 0.1 hPa.`,tend,`Use ppp=${String(expectedTenths).padStart(3,"0")}, after confirming the observations.`);
-      if(!signOk) addIssue(issues,"error","Pressure-tendency sign conflicts with a",`The pressure change is ${positive?"positive":negative?"negative":"zero"} (${delta>=0?"+":""}${delta.toFixed(1)} hPa). Code a=${a} is inconsistent with this category.`,tend,`Use an a value from ${allowedA.join(", ")}, selected from the observed pressure trace.`);
-    }else addIssue(issues,"warning",`Previous 3-hour ${basisLabel} required`,`Enter the ${basisLabel} from three hours before to validate 5appp.`,tend);
+      if(codedTenths!==expectedTenths) addIssue(issues,"error","5appp amount does not match pressure history",`Reference: ${reference3.text}. Current ${basisLabel} ${current.toFixed(1)} hPa minus this reference is ${delta>=0?"+":""}${delta.toFixed(1)} hPa, but ppp reports ${amount.toFixed(1)} hPa. The values must match exactly to 0.1 hPa.`,tend,`Use ppp=${String(expectedTenths).padStart(3,"0")}, after confirming the observations.`);
+      if(!signOk) addIssue(issues,"error","Pressure-tendency sign conflicts with a",`Reference: ${reference3.text}. The pressure change is ${positive?"positive":negative?"negative":"zero"} (${delta>=0?"+":""}${delta.toFixed(1)} hPa). Code a=${a} is inconsistent with this category.`,tend,`Use an a value from ${allowedA.join(", ")}, selected from the observed pressure trace.`);
+    }else addIssue(issues,"warning",`Previous 3-hour ${basisLabel} required`,`Required reference: ${reference3.text}. Enter the actual same-station ${basisLabel} reading from this UTC time to validate 5appp.`,tend);
   }else addIssue(issues,"warning","5appp group not detected","The pressure-tendency group should be included whenever the three-hour tendency is available.");
   const ir=p.sec1[0]?.[0], ix=p.sec1[0]?.[1], rain1=section1Data.filter(g=>/^6[0-9\/]{4}$/.test(g)), rain3=p.sec3.filter(g=>/^6[0-9\/]{4}$/.test(g));
   const hour=/^\d{5}$/.test(p.yy)?Number(p.yy.slice(2,4)):null;
@@ -414,8 +426,23 @@ function validate(raw, history={}) {
       break;
     }
   }
-  const layerClouds=p.sec3.filter(g=>/^8[0-9\/]{4}$/.test(g));
   const totalCloud=p.sec1[1]?.[0];
+  // An observer can read each field directly; do not infer a correction from
+  // an otherwise plausible five-figure cloud group without observations.
+  p.sec3.filter(g=>g.startsWith('8')).forEach(g=>{
+    if(g.length!==5){
+      addIssue(issues,'error','Section 3 cloud group length',`${g} has ${g.length} characters; reportable cloud group 8NsChshs must contain exactly five.`,g,'Confirm the observed amount, genus and height, then enter five figures as 8NsChshs.');
+    }else if(!/^8[0-9\/]{4}$/.test(g)){
+      addIssue(issues,'error','Section 3 cloud group format',`${g} is not a valid five-character 8NsChshs group.`,g,'Check Ns, C and hshs against the observation.');
+    }else if(/^8\d\d\d{2}$/.test(g)){
+      const base=layerBaseRange(g.slice(3));
+      decoded[`Section 3 cloud ${g}`]=`Ns=${g[1]} okta code; C=${g[2]} (${cloudGenus(Number(g[2]))}); hshs=${g.slice(3)} (${base?base[2]:'height code needs review'}); total cloud N=${totalCloud===undefined?'unknown':totalCloud}`;
+    }else{
+      decoded[`Section 3 cloud ${g}`]=`Ns=${g[1]}; C=${g[2]}; hshs=${g.slice(3)} (one or more fields unreported); total cloud N=${totalCloud===undefined?'unknown':totalCloud}`;
+    }
+  });
+  p.sec5.filter(g=>/^8[0-9\/]{4}$/.test(g)).forEach(g=>addIssue(issues,'error','Reportable cloud group in Section 5',`${g} has reportable-cloud form 8NsChshs but is after 555, not in Section 3.`,g,'Move 8NsChshs into Section 3 after 333 or 333i7i8, after verifying the observed fields.'));
+  const layerClouds=p.sec3.filter(g=>/^8[0-9\/]{4}$/.test(g));
 
   // PAGASA 1-3-5 rule: first layer >=1 okta, second >=3, third >=5;
   // CB is always reportable as an additional layer, with four groups maximum.
@@ -615,12 +642,12 @@ function validate(raw, history={}) {
   if(h24==="59000") addIssue(issues,"error","Zero 24-hour pressure change must use 58",`59000 uses the negative-change indicator for a zero change. Zero belongs in the 58 group.`,h24,"Change 59000 to 58000 after confirming the two pressure values are equal.");
   if(RULES.schedule.pressure24Hours.includes(hour)){
     const previous24h = history.p24;
-    if(previous24h == null || !Number.isFinite(previous24h)) addIssue(issues,"warning",`24-hour ${basisLabel} required`,`Enter the ${basisLabel} from 24 hours before to check the ${h24?h24:"58/59"} pressure-change group.` ,h24||"");
+    if(previous24h == null || !Number.isFinite(previous24h)) addIssue(issues,"warning",`24-hour ${basisLabel} required`,`Required reference: ${reference24.text}. Enter the actual same-station ${basisLabel} reading at this UTC time to check the ${h24?h24:"58/59"} pressure-change group.` ,h24||"");
     else if(current!==null&&h24){
       // The 58/59 group is coded in tenths; require an exact signed match at that precision.
       const deltaTenths=Math.round((current-previous24h)*10), encodedTenths=(h24[1]==="8"?1:-1)*Number(h24.slice(2));
       const delta=deltaTenths/10, encoded=encodedTenths/10;
-      if(deltaTenths!==encodedTenths) addIssue(issues,"error","24-hour pressure change mismatch",`Current ${basisLabel} minus the 24-hour-earlier value is ${delta>=0?"+":""}${delta.toFixed(1)} hPa, but ${h24} reports ${encoded>=0?"+":""}${encoded.toFixed(1)} hPa. The values must match exactly to 0.1 hPa.`,h24,`Use ${deltaTenths>=0?"58":"59"}${String(Math.abs(deltaTenths)).padStart(3,"0")}, after confirming both pressures.`);
+      if(deltaTenths!==encodedTenths) addIssue(issues,"error","24-hour pressure change mismatch",`Reference: ${reference24.text}. Current ${basisLabel} ${current.toFixed(1)} hPa minus this reference is ${delta>=0?"+":""}${delta.toFixed(1)} hPa, but ${h24} reports ${encoded>=0?"+":""}${encoded.toFixed(1)} hPa. The values must match exactly to 0.1 hPa.`,h24,`Use ${deltaTenths>=0?"58":"59"}${String(Math.abs(deltaTenths)).padStart(3,"0")}, after confirming both pressures.`);
     }else if(!h24) addIssue(issues,"warning","24-hour pressure-change group not found","A 58p24p24p24 or 59p24p24p24 group was not detected in Section 3.");
   }
 
@@ -648,8 +675,27 @@ function validate(raw, history={}) {
       addIssue(issues,"warning","Six-hour rainfall is lower than saved three-hour rainfall",`The exact six-hour amount (${exact6.trace?'Trace':(exact6.tenths/10).toFixed(1)+' mm'}) is lower than the saved three-hour amount of ${(prior.tenths/10).toFixed(1)} mm ending ${end}, within this six-hour period.`,group||'',"Review both exact rainfall entries. Correct the saved intermediate observation or the current six-hour amount if needed; do not add the three-hour amount again.");
     }
   }
+  // Missing-group findings identify both the required code family and an
+  // existing insertion anchor. The app can focus the insertion boundary without
+  // fabricating/highlighting a token which is not present in the observation.
+  function flagMissingRainGroup(title,detail,group,suggestion,before=null,after=null){
+    const issue=addIssue(issues,"error",title,detail,group,suggestion);
+    if(before)issue.insertBefore=before;
+    if(after)issue.insertAfter=after;
+  }
   if(exact6){
-    if(hour===0){const g=p.sec5.find(g=>/^2\d{4}$/.test(g));if(g)checkExact(exact6,g,"Six-hour",true);else addIssue(issues,"warning","Six-hour rainfall coding unavailable","The exact six-hour amount was entered, but no Section 5 2RRRR group can be compared.","555");}
+    if(hour===0){
+      const g=p.sec5.find(g=>/^2\d{4}$/.test(g));
+      if(g)checkExact(exact6,g,"Six-hour",true);
+      else if(!exact6.invalid&&(exact6.trace||exact6.tenths>0)){
+        const placeholder=p.sec5.find(g=>/^2\/{4}$/.test(g));
+        const anchor=placeholder|| (p.has555?"555":p.sec3.at(-1)||p.section3Header||p.sec1.at(-1));
+        flagMissingRainGroup("Section 5 six-hour rainfall group missing",
+          `At 00 UTC, confirmed ${exact6.trace?"Trace":(exact6.tenths/10).toFixed(1)+" mm"} rainfall for 18–24 UTC requires Section 5 2RRRR; no usable group was found.`,
+          anchor,placeholder?"Replace 2//// with the measured six-hour 2RRRR value in Section 5.":p.has555?"Insert 2RRRR after 555, using the confirmed 18–24 UTC amount (Trace must use its approved rainfall encoding).":"Add the 555 national-section marker followed by 2RRRR for the confirmed 18–24 UTC rainfall.",
+          placeholder||null,placeholder?null:anchor);
+      }
+    }
     else if([6,12,18].includes(hour)){const g=rain1.find(g=>/^6\d{3}1$/.test(g));if(g)checkExact(exact6,g,"Six-hour");else if(exact6.trace||exact6.tenths>0)addIssue(issues,"error","Six-hour rainfall group missing","Measured six-hour rain needs its scheduled rainfall group.",p.sec1[0]);}
   }
   if(exact3&&intermediateHours.includes(hour)){
@@ -662,7 +708,36 @@ function validate(raw, history={}) {
   if(hour===0&&exact24){
     decoded["Confirmed 24-hour rainfall"]=exact24.trace?"Trace":`${(exact24.tenths/10).toFixed(1)} mm`;
     const g=rain1.find(g=>/^6\d{3}4$/.test(g));if(g)checkExact(exact24,g,"24-hour");else if(exact24.trace||exact24.tenths>0)addIssue(issues,"error","24-hour rainfall group missing","A confirmed wet 24-hour period needs the scheduled 6RRR4 group.",p.sec1[0]);
-    const r24=p.sec3.find(g=>/^7\d{4}$/.test(g));if(r24)checkExact(exact24,r24,"24-hour",true);else addIssue(issues,"warning","Exact 24-hour rainfall group unavailable","No Section 3 7R24R24R24R24 group was found for the exact 24-hour comparison.","333");
+    const r24=p.sec3.find(g=>/^7\d{4}$/.test(g));
+    if(r24)checkExact(exact24,r24,"24-hour",true);
+    else if(!exact24.invalid&&(exact24.trace||exact24.tenths>0)){
+      const placeholder=p.sec3.find(g=>/^7\/{4}$/.test(g));
+      const before=placeholder||p.sec3.find(g=>/^8[0-9\/]{4}$/.test(g))||(p.has555?"555":null);
+      const after=before?null:p.sec3.at(-1)||p.section3Header||p.sec1.at(-1);
+      flagMissingRainGroup("Section 3 exact 24-hour rainfall group missing",
+        `At 00 UTC, confirmed ${exact24.trace?"Trace":(exact24.tenths/10).toFixed(1)+" mm"} in the preceding 24 hours requires Section 3 7R24R24R24R24.`,
+        placeholder||before||after||"",placeholder?"Replace 7//// with the confirmed 24-hour rainfall code.":"Insert 7R24R24R24R24 in Section 3, after preceding rainfall/pressure groups and before Section 3 cloud groups (8NsChshs) or 555. Use the confirmed 24-hour total, including the prescribed Trace code.",
+        before,after);
+    }
+  }
+  // If there is dependable wet evidence but no exact amount to encode,
+  // still identify the *specific* missing scheduled group as a warning. Do
+  // not manufacture a rainfall value or mistake unknown evidence for zero.
+  if(hour===0){
+    const r24=p.sec3.some(g=>/^7\d{4}$/.test(g));
+    const wet24=Boolean(history.savedWet24||rain1.some(g=>/^6\d{3}4$/.test(g)&&Number(g.slice(1,4))>0));
+    if(!r24&&!exact24&&wet24){
+      const before=p.sec3.find(g=>/^8[0-9\/]{4}$/.test(g))||(p.has555?"555":null);
+      const after=before?null:p.sec3.at(-1)||p.section3Header||p.sec1.at(-1);
+      const issue=addIssue(issues,"warning","Section 3 exact 24-hour rainfall group needs confirmation","Rainfall evidence exists for the preceding 24 hours, but Section 3 7R24R24R24R24 is missing and no confirmed exact total is available.",before||after||"","Confirm the exact 24-hour amount (including Trace) and insert 7R24R24R24R24 in Section 3 before cloud groups or 555.");
+      if(before)issue.insertBefore=before;else if(after)issue.insertAfter=after;
+    }
+    const r6=p.sec5.some(g=>/^2\d{4}$/.test(g));
+    if(!r6&&!exact6&&history.savedWet6){
+      const anchor=p.has555?"555":p.sec3.at(-1)||p.section3Header||p.sec1.at(-1);
+      const issue=addIssue(issues,"warning","Section 5 six-hour rainfall group needs confirmation","Saved rainfall evidence exists for 18–24 UTC, but Section 5 2RRRR is missing and the exact six-hour amount is unavailable.",anchor,"Confirm the 18–24 UTC exact rainfall amount and add Section 5 2RRRR after 555 (add 555 if absent).");
+      if(anchor)issue.insertAfter=anchor;
+    }
   }
   // Section 3 regional header indicators: only check explicitly confirmed
   // meanings. Bare 333 has no such indicators and must remain valid.
