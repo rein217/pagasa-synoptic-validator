@@ -1,0 +1,20 @@
+PAGASA SYNOP VALIDATOR — CONSOLIDATED QA 1 TEST EXECUTION
+Date: 2026-11-28
+Baseline: v0.16.6 All Cloud Levels GitHub review
+
+PASS  additional-errors.test.mjs: Additional error cases, thresholds, overlap and phone code actions passed
+PASS  alarm.test.mjs: Alarm toolbar and reminder span the grid; layout cache revision passed
+PASS  all-three-cloud-levels.test.mjs: All-three-cloud-level regression passed
+PASS  cloud-identifier-missing.test.mjs: Cloud identifier missing-layer regressions passed
+PASS  cloud-regression.test.mjs: cloud, pressure, and additional-error regression checks passed
+PASS  consolidated-cases-1-to-7.test.mjs: All seven consolidated cases passed, including CB height-order and ambiguity boundaries
+PASS  october-replay-review.test.mjs: Tanay cloud group decoding, length, placement and N-consistency passed
+PASS  rainfall-omission.test.mjs: Nonexact saved wet evidence yields targeted warnings
+PASS  review-features.test.mjs: Exact 0.1 mm lower-bound warnings, rounding, correction, trace and month/station isolation passed
+PASS  ruleset-regression.test.mjs: Saved three-hour to current main-report controller cross-check passed
+PASS  section3-indicators.test.mjs: Section 3 indicator semantics tests passed
+
+Test fixture clock: the inherited ruleset-regression test uses the test-only fixed-release-clock.mjs, because original archived October observations expire when validated under November 2026 time. The user-facing application is never pinned to that clock.
+
+Total test modules: 11. Failed: 0.
+36 manual checklist SYNOP inputs also replayed through tests/recheck-manual-samples.mjs and current findings copied to checklist.

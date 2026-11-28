@@ -90,3 +90,17 @@ See RAINFALL_OMISSION_REVIEW.md. Targeted Section 3 `7R24R24R24R24` and Section 
 
 ## v0.16.6 October Replay — Copy/Clear button UI review
 - Prominent filled Copy and outlined Clear buttons at top of code editor; improved tap sizing and keyboard-focus feedback. No changes to validation engine or storage keys.
+
+- Review: flag a missing Section 3 reportable middle cloud when N-Nh >= 3, CM indicates middle cloud and CH=0; add regression for 24 Nov 2026.
+
+## v0.16.6-review - cloud identifier cross-check (2026-11-24)
+- Preserve confirmed missing middle-cloud group error when CH=0 and N-Nh reaches reportable threshold.
+- Warn about missing middle and high reportable-cloud layers whenever CM/CH identifies the family, even if total cloud cover does not prove the missing layer meets the 1-3-5 threshold; verify observed Ns before correcting the SYNOP.
+- Decode 569 middle/high direction 9 as unknown movement, not absent cloud. No new meteorological thresholds or storage keys.
+- Add cloud-identifier-missing.test.mjs, update prior cloud regression, and invalidate cached ruleset script.
+
+## 2026-11-24 — all-three-level cloud review
+- Added combined upper-level coverage warning/error without assuming one okta of overlap.
+- Kept separate missing-middle and missing-high findings.
+- Added 36 executable manual samples, 144 enumerated issue labels/variants, fixed-date regression, updated ruleset PDF addendum.
+- No history-key changes; not deployed.

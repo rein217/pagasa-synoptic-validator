@@ -1,0 +1,43 @@
+import fs from 'node:fs';import vm from 'node:vm';
+const c={console};c.window=c;vm.createContext(c);
+vm.runInContext(fs.readFileSync('dist/js/ruleset-config.js','utf8')+'\n'+fs.readFileSync('dist/js/ruleset.js','utf8')+'\nglobalThis.run=SynopRuleset.validate;',c);
+const B='SIPH20 RPLC 241500 AAXX 24151 98327 32468 63401 10270 20233 39971 40144 50007 83570 333 56990 83620 =JD/AP';
+const tests=[
+['BASE-01','Reference test',B],
+['CLD-01','Missing middle with definite >=3',B],
+['CLD-02','Middle present N=5, uncertain','SIPH20 RPLC 241500 AAXX 24151 98327 32468 53401 10270 20233 39971 40144 50007 83570 333 56990 83620 =JD/AP'],
+['CLD-03','All levels identified N=5','SIPH20 RPLC 241500 AAXX 24151 98327 32468 53401 10270 20233 39971 40144 50007 83571 333 56999 83620 =JD/AP'],
+['CLD-04','All levels identified N=7 Nh=2', 'SIPH20 RPLC 241500 AAXX 24151 98327 32468 73401 10270 20233 39971 40144 50007 82571 333 56999 82620 =JD/AP'],
+['CLD-05','All levels but middle present',B.replace('83570','83571').replace('83620','83620 84360')],
+['CLD-06','All levels upper reported',B.replace('83570','83571').replace('83620','83620 84360 85080')],
+['CLD-07','Cloud layer Ns greater than N',B.replace('63401','33401').replace('83570','83500')],
+['CLD-08','Individual low layer > Nh',B.replace('83570','82570')],
+['CLD-09','Nh not covered by low Ns',B.replace('83570','86570')],
+['CLD-10','Wrong Section3 8 indicator',B.replace('83620','33620')],
+['CLD-11','Cloud group wrong length',B.replace('83620','836200')],
+['CLD-12','Section 3 cloud in Section 5',B.replace('83620','555 83620')],
+['CLD-13','Too many reported layers',B.replace('83620','83620 84360 85080 87281 87382')],
+['CLD-14','Clear sky with Section1 cloud',B.replace('63401','03401')],
+['CLD-15','Obscured sky without vertical visibility',B.replace('63401','93401')],
+['CLD-16','Main cloud duplicate',B.replace('83570','83570 83570')],
+['CLD-17','High identified no high group',B.replace('83570','83501')],
+['STR-01','Missing AAXX',B.replace('AAXX ','')],
+['STR-02','No end equals',B.replace(' =JD/AP','')],
+['STR-03','Invalid station',B.replace('98327','9832X')],
+['STR-04','Bad YYGGiw',B.replace('24151','24991')],
+['STR-05','Invalid wind direction',B.replace('63401','63901')],
+['STR-06','Duplicate temperature',B.replace('10270','10270 10271')],
+['STR-07','Duplicate dewpoint',B.replace('20233','20233 20234')],
+['STR-08','Duplicate pressure',B.replace('39971','39971 39972')],
+['STR-09','Missing air-temperature',B.replace('10270 ','')],
+['STR-10','Missing dewpoint',B.replace('20233 ','')],
+['STR-11','Missing 5appp',B.replace('50007 ','')],
+['STR-12','Dew point warmer than air',B.replace('20233','20300')],
+['STR-13','Wrong section order',B.replace('10270 20233','20233 10270')],
+['STR-14','Pressure unrealistic',B.replace('40144','42000')],
+['STR-15','Duplicated MSLP',B.replace('40144','40144 40144')],
+['STR-16','Weather duplicated',B.replace('83570','71222 71221 83570')],
+['SEC-01','No 333',B.replace('333 ','')],
+['SEC-02','33311 accepted',B.replace('333 ','33311 ')],
+];
+for(const [id,label,code] of tests){const r=c.run(code,{p3:null,p24:null,rainOccurred:false});console.log(JSON.stringify({id,label,code,issues:r.issues.map(x=>`${x.severity.toUpperCase()}: ${x.title}`)}));}

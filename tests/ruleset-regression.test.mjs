@@ -26,7 +26,7 @@ assert.ok(pageSource.includes('document.createElement("a")'),"feedback must laun
 const indexSource=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
 const rulesPageSource=fs.readFileSync(new URL("../ruleset.html",import.meta.url),"utf8");
 assert.ok(indexSource.includes('href="ruleset.html"'),"ruleset version badge must open the ruleset page");
-assert.ok(rulesPageSource.includes("dist/pdf/PAGASA_SYNOP_Validator_Ruleset_v0.16.6-rainfall-review.pdf"),"ruleset page must show and download the current PDF");
+assert.ok(rulesPageSource.includes("dist/pdf/PAGASA_SYNOP_Validator_Ruleset_v0.16.6_Consolidated_REVIEW.pdf"),"ruleset page must show and download the current PDF");
 
 // Browser-load guard: load app.js after the ruleset as separate classic
 // scripts. This catches global-name collisions that a syntax check misses.
@@ -93,7 +93,7 @@ assert.match(missedIssue.suggestion,/87280/);
 
 const named=`AAXX 01001 98327 11456 80000 10200 20100 40000 50000 8562/ 333 88359=`;
 const namedResult=context.runValidation(named,{p3:null,p24:null,rainOccurred:false});
-const namedIssue=namedResult.issues.find(issue=>issue.group==="8562/ 88359");
+const namedIssue=namedResult.issues.find(issue=>issue.title==="Section 1 and reportable middle-cloud mismatch"&&issue.group==="8562/ 88359");
 assert.ok(namedIssue,"8562/ / 88359 mismatch must be detected");
 assert.match(namedIssue.detail,/Altostratus opacus or Nimbostratus/);
 assert.match(namedIssue.detail,/Altocumulus/);
