@@ -315,7 +315,7 @@ function validate(raw, history={}) {
     if(stationPressure<RULES.pressure.minimumStationPressure||stationPressure>RULES.pressure.maximumStationPressure) addIssue(issues,"error","Station pressure outside plausible range",`${stationGroup} decodes to ${stationPressure.toFixed(1)} hPa.`,stationGroup,"Check the station-pressure figures and instrument reading.");
     const range=RULES.pressure.stationReviewRanges[p.station];
     if(range&&(stationPressure<range[0]||stationPressure>range[1])) addIssue(issues,"warning","Station pressure needs review",`The value is outside the broad ${range[0]}–${range[1]} hPa review range configured for ${RULES.pressure.stationNames[p.station]}.`,stationGroup,"Confirm the pressure against the station record. These review limits account for elevation.");
-  }else if(RULES.schedule.mainHours.includes(observationHour)||basis==="stationPressure") addIssue(issues,"error","Station-pressure group missing or unusable","A usable Section 1 3P0P0P0P0 group is required for this report.",section1Data.find(g=>g.startsWith("3"))||"","Include the observed station pressure in the 3-group.");
+  }else addIssue(issues,"error","Station-pressure group missing or unusable","No usable five-character Section 1 3P0P0P0P0 station-pressure group was found. This applies at intermediate as well as main observation times.",section1Data.find(g=>g.startsWith("3"))||"","Check the station pressure reading and supply the correctly encoded five-character 3PPPP group.");
   if(mslp!==null){decoded["Current MSLP"]=`${mslp.toFixed(1)} hPa`;if(mslp<RULES.pressure.minimumMslp||mslp>RULES.pressure.maximumMslp)addIssue(issues,"error","MSLP outside the realistic surface range",`${mslpGroup} decodes to ${mslp.toFixed(1)} hPa.`,mslpGroup,"Check the 4PPPP figures and confirm the reduced MSLP.");}
   else if(basis==="mslp")addIssue(issues,"warning","MSLP group not found","A 4PPPP group is needed for pressure consistency checks.");
   const currentGroup=basis==="stationPressure"?stationGroup:mslpGroup;
@@ -406,10 +406,19 @@ function validate(raw, history={}) {
 
   if(!p.has333) addIssue(issues,"info","Section 3 not included","No 333 regional section was detected.");
   p.sec3.forEach(g=>{if(g.length!==5||!/^[0-9\/]{5}$/.test(g)) addIssue(issues,"error","Invalid Section 3 group format","Each group after 333 must contain five figures or solidi.",g);});
+  if(p.has555 && p.sec5.length===0) addIssue(issues,"error","Empty Section 5","555 introduces the national section, but no Section 5 data group follows it.","555","Add the applicable national Section 5 group(s), or remove 555 if no Section 5 report is required.");
   p.sec5.forEach(g=>{if(g.length!==5||!/^[0-9\/]{5}$/.test(g)) addIssue(issues,"error","Invalid Section 5 group format","Each national group after 555 must contain five figures or solidi.",g);});
   duplicateGroups(p.sec3).forEach(g=>addIssue(issues,"error","Duplicate Section 3 group",`${g} is reported more than once in Section 3.`,g,"Remove the duplicate after confirming the observation."));
   duplicateGroups(p.sec5).forEach(g=>addIssue(issues,"error","Duplicate Section 5 group",`${g} is reported more than once in Section 5.`,g,"Remove the duplicate after confirming the observation."));
   const primaryCloud=section1Data.find(g=>/^8[0-9\/]{4}$/.test(g));
+  // Fundamental cloud-amount hierarchy comes before dependent layer checks.
+  // The union of low clouds Nh is a subset of all clouds N, even if layers overlap.
+  const codedN=p.sec1[1]?.[0];
+  const codedNh=primaryCloud?.[1];
+  const cloudAmountConflict=/^[0-8]$/.test(codedN||'')&&/^[0-8]$/.test(codedNh||'')&&Number(codedNh)>Number(codedN);
+  if(cloudAmountConflict) addIssue(issues,'error','Low-cloud cover exceeds total cloud cover',
+    `N=${codedN} oktas in ${p.sec1[1]} is less than Nh=${codedNh} oktas in ${primaryCloud}. Low-cloud cover cannot exceed total cloud cover.`,
+    `${p.sec1[1]} ${primaryCloud}`,'Verify the total cloud amount N and the combined low-cloud amount Nh against the observation; correct the inconsistent group before checking missing upper layers.');
   p.sec3.filter(g=>/^3\d{4}$/.test(g)).forEach(g=>{
     const candidate=`8${g.slice(1)}`, c=Number(candidate[2]), layerRange=layerBaseRange(candidate.slice(3));
     const allowed=primaryCloud?expectedCloudTypes(primaryCloud,c):null;
@@ -482,56 +491,59 @@ function validate(raw, history={}) {
     if(nh>upperBound) addIssue(issues,"warning","Nh exceeds reported low-cloud coverage",`Main cloud group ${primaryCloud} reports Nh=${nh} oktas, but the reported low-cloud layer${numericLowLayers.length===1?"":"s"} (${layerSummary}) can account for at most ${upperBound} oktas. Individual layer amounts may overlap and must not be added to assert exact equality.`,`${primaryCloud} ${numericLowLayers.map(layer=>layer.g).join(" ")}`,"Check for an understated Ns, incorrect Nh or an omitted reportable low-cloud layer; verify the observed low-cloud cover.");
 
   }
-  // Cross-check cloud types with reportable layers without inventing a cloud
-  // amount from CM, CH or 56DsDsDs. Direction 9 means unknown motion, NOT
-  // no cloud. N-Nh is only a lower bound on non-low coverage: overlapping
-  // layers can have a larger actual amount. Retain the PAGASA 1-3-5 rule.
-  if(primaryCloud && /^\d$/.test(totalCloud||"") && totalCloud!=="9"){
-    const nTotal=Number(totalCloud), nh=/^\d$/.test(primaryCloud[1])?Number(primaryCloud[1]):null;
-    const lowerBound=nh===null?null:Math.max(0,nTotal-nh);
-    const directionCloud=p.sec3.find(g=>/^56\d{3}$/.test(g));
-    const hasLow=cloudLayers.some(layer=>layer.c>=6&&layer.c<=9);
-    const lowCount=cloudLayers.filter(layer=>layer.c>=6&&layer.c<=9).length;
-    const knownMiddle= /^[1-9]$/.test(primaryCloud[3]);
-    const knownHigh= /^[1-9]$/.test(primaryCloud[4]);
-    const hasMiddle=cloudLayers.some(layer=>layer.c>=3&&layer.c<=5);
-    const hasHigh=cloudLayers.some(layer=>layer.c>=0&&layer.c<=2);
-    const directionDesc=directionCloud?` ${directionCloud} reports middle direction ${directionCloud[3]} and high direction ${directionCloud[4]} (9 means direction unknown, not cloud absent).`:"";
-    const context=`N=${nTotal}, Nh=${nh===null?'unavailable':nh}, CM=${primaryCloud[3]}, CH=${primaryCloud[4]}.${directionDesc}`;
-    const groupContext=`${p.sec1[1]} ${primaryCloud} ${directionCloud||''} ${layerClouds.join(' ')}`.trim();
-    // Where no high cloud exists, N-Nh is a defensible lower bound for
-    // middle clouds; analogously, absent middle clouds it bounds high clouds.
-    const threshold=RULES.cloudLayerMinimumOktas[hasLow?1:0];
-    const requiredMiddle=knownMiddle && primaryCloud[4]==='0' && lowerBound!==null && lowerBound>=threshold;
-    const requiredHigh=knownHigh && primaryCloud[3]==='0' && lowerBound!==null && lowerBound>=threshold;
-    if(knownMiddle&&!hasMiddle){
-      const definite=requiredMiddle;
-      addIssue(issues,definite?'error':'warning',definite?'Reportable middle-cloud group missing':'Middle-cloud layer needs review',
-        `${context} Section 1 identifies middle cloud, but Section 3 has no middle-cloud 8NsChshs group (C=3, 4 or 5). ${definite?`With CH=0, at least ${lowerBound} oktas must be middle cloud outside low-cloud coverage; a reportable layer is required.`:'The middle-cloud amount may reach the reporting threshold even if N minus Nh is below 3; overlapping cloud layers prevent determining its actual Ns from the code alone.'}`,
-        groupContext,
-        'Verify the observed middle-cloud amount, type and base. If it qualifies under the PAGASA 1-3-5 rule, insert a middle-cloud 8NsChshs group in Section 3 after the low-cloud group. If it does not qualify, confirm the Section 1 CM and 569 direction codes.');
+  // Review all known low-cloud omissions before interpreting the upper levels.
+  // CL=3 or 9 (CB) has its own explicit mandatory-CB finding below.
+  if(primaryCloud && !cloudAmountConflict && /^[1-8]$/.test(primaryCloud[1]) &&
+     /^[1-9]$/.test(primaryCloud[2]) && ![3,9].includes(Number(primaryCloud[2])) &&
+     !cloudLayers.some(layer=>layer.c>=6&&layer.c<=9)){
+    addIssue(issues,'error','Reportable low-cloud group missing',
+      `Section 1 ${primaryCloud} reports Nh=${primaryCloud[1]} oktas and CL=${primaryCloud[2]} (${section1CloudMeaning(primaryCloud,'low')}), but no Section 3 low-cloud 8NsChshs group (C=6–9) appears. The lowest cloud layer of at least 1 okta must be reported.`,
+      `${primaryCloud} ${layerClouds.join(' ')}`.trim(),
+      'Confirm the observed low-cloud amount, genus and base; insert the appropriate low-cloud 8NsChshs group in height order, or correct Section 1 from the observation.');
+  }
+
+  // Select the minimum for a *missing* higher layer using existing qualifying
+  // reported groups in ascending base-height order. A CB group that does not
+  // satisfy the ordinary threshold is reportable by exception and does not
+  // consume a 1/3/5 selection slot. Never infer a missing layer's Ns from N-Nh.
+  function ordinarySelectedCount(){
+    let count=0;
+    const ascending=[...cloudLayers].filter(layer=>layer.range).sort((a,b)=>a.range[0]-b.range[0]);
+    for(const layer of ascending){
+      const needed=RULES.cloudLayerMinimumOktas[count];
+      if(needed===undefined) break;
+      if(Number.isFinite(layer.ns)&&layer.ns!==9&&layer.ns>=needed) count++;
     }
-    // Combined three-level review. A code with CL, CM and CH present needs
-    // separate layer checks; N-Nh does not identify which upper level owns
-    // the additional cover. Two upper levels each below three oktas can
-    // account for at most four oktas outside the low cover. Therefore a
-    // lower bound of five proves at least one upper level meets >=3 oktas,
-    // without allowing us to name which one from these codes alone.
-    const knownLow=/^[1-9]$/.test(primaryCloud[2]);
-    if(knownLow && knownMiddle && knownHigh && hasLow && !hasMiddle && !hasHigh){
-      const provenUpperOmission=lowerBound!==null && lowerBound>=5;
-      addIssue(issues, provenUpperOmission?'error':'warning',
-        provenUpperOmission?'At least one reportable upper-cloud group missing':'Three-level cloud coverage needs review',
-        `${context} CL=${primaryCloud[2]}, CM=${primaryCloud[3]} and CH=${primaryCloud[4]} identify low, middle and high clouds, but Section 3 contains only low-cloud groups. ${provenUpperOmission?`At least ${lowerBound} oktas lie outside the low-cloud coverage. Middle and high layers each below 3 oktas cannot together explain that coverage; at least one reportable upper-cloud group is missing. The code does not identify which upper level.`:'The middle and high layers could each fall below the next selected-layer threshold, or overlap may make one reportable. Cloud presence and movement direction alone do not prove their Ns.'}`,
-        groupContext,
-        'Check observed Ns, genus and base of BOTH middle and high clouds. Add whichever reportable 8NsChshs groups qualify under the 1-3-5 rule, in low-to-high order; correct CL/CM/CH or 569 only if the observations support it.');
-    }
-    if(knownHigh&&!hasHigh){
-      const definite=requiredHigh;
-      addIssue(issues,definite?'error':'warning',definite?'Reportable high-cloud group missing':'High-cloud layer needs review',
-        `${context} Section 1 identifies high cloud, but Section 3 has no high-cloud 8NsChshs group (C=0, 1 or 2). ${definite?`With CM=0, at least ${lowerBound} oktas must be high cloud outside low-cloud coverage; a reportable layer is required.`:'Its actual amount cannot be established from the code alone; overlap and the 1-3-5 selection rule may explain why it is unreported.'}`,
-        groupContext,
-        'Verify the observed high-cloud amount, type and base. If it qualifies under the PAGASA 1-3-5 rule, add its Section 3 8NsChshs group in height order; otherwise confirm CH and the high-cloud direction indicator.');
+    return count;
+  }
+  if(primaryCloud && /^[0-8]$/.test(totalCloud||'') && !cloudAmountConflict){
+    const nTotal=Number(totalCloud),nh=/^[0-8]$/.test(primaryCloud[1])?Number(primaryCloud[1]):null;
+    const outsideLow=nh===null?null:Math.max(0,nTotal-nh);
+    const dir=p.sec3.find(g=>/^56\d{3}$/.test(g));
+    const middlePresent=/^[1-9]$/.test(primaryCloud[3]);
+    const highPresent=/^[1-9]$/.test(primaryCloud[4]);
+    const middleReported=cloudLayers.some(layer=>layer.c>=3&&layer.c<=5);
+    const highReported=cloudLayers.some(layer=>layer.c>=0&&layer.c<=2);
+    const lowReported=cloudLayers.some(layer=>layer.c>=6&&layer.c<=9);
+    const nextThreshold=RULES.cloudLayerMinimumOktas[ordinarySelectedCount()];
+    const reportablePossible=nextThreshold!==undefined && nTotal>=nextThreshold;
+    const common=`N=${nTotal}, Nh=${nh===null?'unknown':nh}, CM=${primaryCloud[3]}, CH=${primaryCloud[4]}. ${dir||''} ${dir?'(movement direction 9 means unknown, not absent clouds).':''}`.trim();
+    const groups=`${p.sec1[1]} ${primaryCloud} ${dir||''} ${layerClouds.join(' ')}`.trim();
+    // Even when N-Nh is large, an upper family can comprise several
+    // individually sub-threshold masses. Do not claim an omitted individual
+    // layer is definitely >= the threshold without a measured Ns.
+    if(middlePresent&&!middleReported&&reportablePossible) addIssue(issues,'warning','Middle-cloud layer needs review',
+      `${common} No reportable middle-cloud layer (C=3–5) appears. The next ordinary selected layer requires at least ${nextThreshold} oktas; the middle-cloud amount is not known from N, Nh or the movement code.${outsideLow!==null?` At least ${outsideLow} oktas lie outside the low-cloud union, but this does not establish any individual middle-layer Ns.`:''}`,
+      groups,'Verify the observed middle-cloud Ns, genus and base. Report it only if it meets the next applicable 1-3-5 threshold; otherwise retain the correct Section 1 cloud type.');
+    if(highPresent&&!highReported&&reportablePossible) addIssue(issues,'warning','High-cloud layer needs review',
+      `${common} No reportable high-cloud layer (C=0–2) appears. The next ordinary selected layer requires at least ${nextThreshold} oktas, but the actual high-layer Ns is unknown.`,
+      groups,'Verify high-cloud Ns and base height. Report a qualifying layer under the height-ordered 1-3-5 rule; do not assume the movement code is cloud amount.');
+    // Both upper families can exist in sub-threshold amounts. Give one
+    // combined review notice only when the total N permits another selection.
+    if(middlePresent&&highPresent&&lowReported&&!middleReported&&!highReported&&reportablePossible){
+      addIssue(issues,'warning','Three-level cloud coverage needs review',
+        `${common} Both middle and high clouds are indicated but only low-cloud groups are reported. The next selected threshold is ${nextThreshold} oktas. Determine the individual amounts and heights before deciding which upper group(s) qualify.`,
+        groups,'Check BOTH middle and high clouds; include only reportable cloud layers in ascending base-height order.');
     }
   }
   for(let i=1;i<cloudLayers.length;i++){
@@ -543,7 +555,7 @@ function validate(raw, history={}) {
   }
 
   let selectedLayerCount=0;
-  cloudLayers.forEach(({g,ns,c})=>{
+  [...cloudLayers].sort((a,b)=>(a.range?.[0]??Infinity)-(b.range?.[0]??Infinity)).forEach(({g,ns,c})=>{
     if(!Number.isFinite(ns)||ns===9) return;
     const threshold=RULES.cloudLayerMinimumOktas[selectedLayerCount];
     if(threshold===undefined){
@@ -583,6 +595,10 @@ function validate(raw, history={}) {
   if(primaryCloud&&directionGroup){
     const labels=["low","middle","high"],typeCodes=[primaryCloud[2],primaryCloud[3],primaryCloud[4]],directions=directionGroup.slice(2).split("");
     labels.forEach((label,i)=>{
+      // 0 is ambiguous in the movement table: absent OR stationary.
+      // Section 1 type identification resolves it for the observer.
+      if(directions[i]==="0") decoded[`Cloud movement (${label})`]=typeCodes[i]==="0"?"0: no reported cloud of this level":/^[1-9]$/.test(typeCodes[i])?"0: stationary cloud (cloud present in Section 1)":"0: stationary or no cloud; cloud presence not established";
+      else if(directions[i]==="9") decoded[`Cloud movement (${label})`]="9: movement direction unknown; not evidence of cloud absence";
       if(typeCodes[i]==="0"&&directions[i]!=="0") addIssue(issues,"error",`${label[0].toUpperCase()+label.slice(1)}-cloud direction conflicts with no cloud`,`${section1CloudMeaning(primaryCloud,label)}; therefore ${directionGroup} should use direction indicator 0 for ${label} cloud, not ${directions[i]}.`,`${primaryCloud} ${directionGroup}`,`Use 0 in the ${label}-cloud direction position, or correct the Section 1 cloud type.`);
       if(typeCodes[i]==="/"&&directions[i]!=="9") addIssue(issues,"error",`${label[0].toUpperCase()+label.slice(1)}-cloud direction should be unknown`,`${section1CloudMeaning(primaryCloud,label)}; use direction indicator 9 because the cloud cannot be observed.`,`${primaryCloud} ${directionGroup}`,`Use 9 in the ${label}-cloud direction position.`);
     });
@@ -819,6 +835,8 @@ function validate(raw, history={}) {
     }
   }
   if(!issues.some(x=>x.severity==="error"||x.severity==="warning")) addIssue(issues,"ok","No coded errors detected",`The observation passed the checks currently implemented in ruleset ${RULES.version}.`);
+  const priority=issue=>issue.title==='Low-cloud cover exceeds total cloud cover'?-1:issue.severity==='error'?0:issue.severity==='warning'?1:2;
+  issues.sort((a,b)=>priority(a)-priority(b));
   return {issues,decoded,p};
 }
 

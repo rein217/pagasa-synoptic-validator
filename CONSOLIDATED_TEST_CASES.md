@@ -1,0 +1,11 @@
+# Observer acceptance examples (cases 1–7)
+
+1. `SIPH20 RPLC 241500 AAXX 24151 98327 32468 63401 10270 20233 39971 40144 50007 83970 333 56990 81915 83620 94945=JD/AP` — missing-middle WARNING; also try N=8 and CB height ordering.
+2. `SIPH20 RPLC 241500 AAXX 24151 98327 32468 33401 10270 20233 39971 40144 50007 83507 333 56009 83620 =JD/AP` — DL=0 is not itself a cloud absence error.
+3. `SIPH20 RPLC 241500 AAXX 24151 98327 32468 23401 10270 20233 39971 40144 50007 82570 333 56990 82620 =JD/AP` — no missing-middle warning (N=2).
+4. `SIPH20 RPLC 241500 AAXX 24151 98327 32468 53401 10270 20233 39971 40144 50007 86570 333 56990 84620 =JD/AP` — N<Nh error FIRST, suppress dependent middle review.
+5. `SIPH20 RPLC 241500 AAXX 24151 98327 32468 63401 10270 20233 39971 40144 50007 83570 333 56990 83360 =JD/AP` — missing reportable low-cloud group ERROR.
+6. `SIPH20 RPLC 241500 AAXX 24151 98327 32468 63401 10270 20233 3971 401544 50007 83570 333 56990 83620 86360 =JD/AP` — invalid lengths and missing/unusable station pressure ERROR.
+7. `SIPH20 RPLC 241500 AAXX 24151 98327 32468 63401 10270 20233 39971 40144 50007 83570 333 56990 83620 86360 555 =JD/AP` — empty Section 5 ERROR.
+
+Case 1 additional height-order scenario: lowest Stratus height 10, 1 okta; second CB height 15, 1 okta; next higher non-CB layer should require 3 oktas, not 5, because the subthreshold CB is additional.

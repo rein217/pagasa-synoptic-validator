@@ -1,6 +1,6 @@
 # PAGASA SYNOP Validator v0.16.6-review — Manual acceptance checklist
 
-**Purpose:** physically test the updated GitHub Pages site and the third temporary ChatGPT Site before promotion. These examples use synthetic, complete SYNOP messages; they are **not operational observations**. The examples were executed against the included ruleset engine. Incidental findings (e.g., missing pressure history) may appear alongside the target.
+**Purpose:** physically test the updated GitHub Pages site and the third temporary ChatGPT Site before promotion. These examples use synthetic, complete SYNOP messages; they are **not operational observations**. Target findings below were rechecked against the consolidated ruleset engine on 28 November 2026. Unavailable prior pressure references may add an incidental warning. Incidental findings (e.g., missing pressure history) may appear alongside the target.
 
 ## Before you start
 
@@ -9,48 +9,48 @@
 3. For each row check: severity, exact finding title, highlighted group or insertion location, correction suggestion and decoded fields. Check Copy Code, Clear Code, alarm and phone layout separately.
 4. The code after `=` contains an observer annotation. The validator may also show a pressure-history warning that is unrelated to a cloud or structural test.
 
-## A. Runnable codes (validated against the included engine)
+## A. Runnable codes (rechecked against consolidated engine)
 
 Each example is a full input. Copy the exact code into the validator; use the **expected target** column to check the key issue. Other warnings may appear depending on history.
 
 | Test ID | What to test | Expected target finding(s) |
 |---|---|---|
-| BASE-01 | Reference test | ERROR: Reportable middle-cloud group missing |
-| CLD-01 | Missing middle with definite >=3 | ERROR: Reportable middle-cloud group missing |
+| BASE-01 | Reference test | WARNING: Middle-cloud layer needs review |
+| CLD-01 | Missing middle, amount unverified | WARNING: Middle-cloud layer needs review |
 | CLD-02 | Middle present N=5, uncertain | WARNING: Middle-cloud layer needs review |
-| CLD-03 | All levels identified N=5 | WARNING: Middle-cloud layer needs review; WARNING: Three-level cloud coverage needs review; WARNING: High-cloud layer needs review |
-| CLD-04 | All levels identified N=7 Nh=2 | WARNING: Middle-cloud layer needs review; ERROR: At least one reportable upper-cloud group missing; WARNING: High-cloud layer needs review |
+| CLD-03 | All levels identified N=5 | WARNING: Middle-cloud layer needs review; WARNING: High-cloud layer needs review; WARNING: Three-level cloud coverage needs review |
+| CLD-04 | All levels identified N=7 Nh=2 | WARNING: Middle-cloud layer needs review; WARNING: High-cloud layer needs review; WARNING: Three-level cloud coverage needs review |
 | CLD-05 | All levels but middle present | WARNING: High-cloud layer needs review |
-| CLD-06 | All levels upper reported | No additional target finding |
+| CLD-06 | All levels upper reported | No target coded error or warning (pressure-history warning may appear) |
 | CLD-07 | Cloud layer Ns greater than N | ERROR: Middle-cloud direction conflicts with no cloud |
-| CLD-08 | Individual low layer > Nh | ERROR: Individual low-cloud amount exceeds Nh; ERROR: Reportable middle-cloud group missing |
+| CLD-08 | Individual low layer > Nh | ERROR: Individual low-cloud amount exceeds Nh; WARNING: Middle-cloud layer needs review |
 | CLD-09 | Nh not covered by low Ns | WARNING: Nh exceeds reported low-cloud coverage; WARNING: Middle-cloud layer needs review |
-| CLD-10 | Wrong Section3 8 indicator | ERROR: Reportable-cloud group has the wrong indicator; ERROR: Reportable middle-cloud group missing |
-| CLD-11 | Cloud group wrong length | ERROR: Invalid Section 3 group format; ERROR: Section 3 cloud group length; ERROR: Reportable middle-cloud group missing |
-| CLD-12 | Section 3 cloud in Section 5 | ERROR: Reportable cloud group in Section 5; ERROR: Reportable middle-cloud group missing |
+| CLD-10 | Wrong Section3 8 indicator | ERROR: Reportable-cloud group has the wrong indicator; ERROR: Reportable low-cloud group missing; WARNING: Middle-cloud layer needs review |
+| CLD-11 | Cloud group wrong length | ERROR: Invalid Section 3 group format; ERROR: Section 3 cloud group length; ERROR: Reportable low-cloud group missing; WARNING: Middle-cloud layer needs review |
+| CLD-12 | Section 3 cloud in Section 5 | ERROR: Reportable cloud group in Section 5; ERROR: Reportable low-cloud group missing; WARNING: Middle-cloud layer needs review |
 | CLD-13 | Too many reported layers | ERROR: Too many reportable-cloud groups; ERROR: Individual cloud layer exceeds total cloud cover; ERROR: Individual cloud layer exceeds total cloud cover; ERROR: Extra cloud layer does not qualify for reporting; ERROR: Extra cloud layer does not qualify for reporting; ERROR: Section 1 and reportable high-cloud mismatch; ERROR: Section 1 and reportable high-cloud mismatch; ERROR: Cloud type and base-height level conflict |
-| CLD-14 | Clear sky with Section1 cloud | ERROR: Main cloud group conflicts with clear sky; ERROR: Reportable clouds conflict with clear sky; ERROR: Individual cloud layer exceeds total cloud cover; WARNING: Middle-cloud layer needs review |
+| CLD-14 | Clear sky with Section1 cloud | ERROR: Low-cloud cover exceeds total cloud cover; ERROR: Main cloud group conflicts with clear sky; ERROR: Reportable clouds conflict with clear sky; ERROR: Individual cloud layer exceeds total cloud cover |
 | CLD-15 | Obscured sky without vertical visibility | ERROR: Main cloud group must be omitted for an obscured sky; ERROR: Vertical-visibility group missing for obscured sky; ERROR: Invalid cloud group for obscured sky |
-| CLD-16 | Main cloud duplicate | ERROR: Duplicate main-cloud group; ERROR: Reportable middle-cloud group missing |
-| CLD-17 | High identified no high group | ERROR: Reportable high-cloud group missing; ERROR: Middle-cloud direction conflicts with no cloud |
+| CLD-16 | Main cloud duplicate | ERROR: Duplicate main-cloud group; WARNING: Middle-cloud layer needs review |
+| CLD-17 | High identified no high group | ERROR: Middle-cloud direction conflicts with no cloud; WARNING: High-cloud layer needs review |
 | STR-01 | Missing AAXX | ERROR: AAXX identifier missing |
-| STR-02 | No end equals | WARNING: End marker missing; ERROR: Reportable middle-cloud group missing |
-| STR-03 | Invalid station | ERROR: Invalid station identifier; ERROR: Reportable middle-cloud group missing |
-| STR-04 | Bad YYGGiw | ERROR: Invalid observation hour; ERROR: Date-time mismatch; ERROR: Reportable middle-cloud group missing |
-| STR-05 | Invalid wind direction | ERROR: Invalid wind direction; ERROR: Reportable middle-cloud group missing |
-| STR-06 | Duplicate temperature | ERROR: Duplicate air-temperature group; ERROR: Reportable middle-cloud group missing |
-| STR-07 | Duplicate dewpoint | ERROR: Duplicate dew-point or humidity group; ERROR: Reportable middle-cloud group missing |
-| STR-08 | Duplicate pressure | ERROR: Duplicate station-pressure group; ERROR: Reportable middle-cloud group missing |
-| STR-09 | Missing air-temperature | ERROR: Air-temperature group missing; ERROR: Reportable middle-cloud group missing |
-| STR-10 | Missing dewpoint | ERROR: Dew-point group missing; ERROR: Reportable middle-cloud group missing |
-| STR-11 | Missing 5appp | WARNING: 5appp group not detected; ERROR: Reportable middle-cloud group missing |
-| STR-12 | Dew point warmer than air | ERROR: 2-group temperature exceeds air temperature; ERROR: Reportable middle-cloud group missing |
-| STR-13 | Wrong section order | ERROR: Section 1 groups are out of order; ERROR: Reportable middle-cloud group missing |
-| STR-14 | Pressure unrealistic | ERROR: MSLP outside the realistic surface range; ERROR: Reportable middle-cloud group missing |
-| STR-15 | Duplicated MSLP | ERROR: Duplicate MSLP group; ERROR: Reportable middle-cloud group missing |
-| STR-16 | Weather duplicated | ERROR: Duplicate present/past-weather group; WARNING: Check ix against the weather group; ERROR: Reportable middle-cloud group missing |
-| SEC-01 | No 333 | ERROR: Duplicate pressure-tendency group; ERROR: Duplicate main-cloud group; ERROR: Section 1 groups are out of order; INFO: Section 3 not included; ERROR: Reportable middle-cloud group missing |
-| SEC-02 | 33311 accepted | ERROR: Reportable middle-cloud group missing; WARNING: i7 24-hour rainfall needs confirmation |
+| STR-02 | No end equals | WARNING: End marker missing; WARNING: Middle-cloud layer needs review |
+| STR-03 | Invalid station | ERROR: Invalid station identifier; WARNING: Middle-cloud layer needs review |
+| STR-04 | Bad YYGGiw | ERROR: Invalid observation hour; ERROR: Date-time mismatch; WARNING: Middle-cloud layer needs review |
+| STR-05 | Invalid wind direction | ERROR: Invalid wind direction; WARNING: Middle-cloud layer needs review |
+| STR-06 | Duplicate temperature | ERROR: Duplicate air-temperature group; WARNING: Middle-cloud layer needs review |
+| STR-07 | Duplicate dewpoint | ERROR: Duplicate dew-point or humidity group; WARNING: Middle-cloud layer needs review |
+| STR-08 | Duplicate pressure | ERROR: Duplicate station-pressure group; WARNING: Middle-cloud layer needs review |
+| STR-09 | Missing air-temperature | ERROR: Air-temperature group missing; WARNING: Middle-cloud layer needs review |
+| STR-10 | Missing dewpoint | ERROR: Dew-point group missing; WARNING: Middle-cloud layer needs review |
+| STR-11 | Missing 5appp | WARNING: 5appp group not detected; WARNING: Middle-cloud layer needs review |
+| STR-12 | Dew point warmer than air | ERROR: 2-group temperature exceeds air temperature; WARNING: Middle-cloud layer needs review |
+| STR-13 | Wrong section order | ERROR: Section 1 groups are out of order; WARNING: Middle-cloud layer needs review |
+| STR-14 | Pressure unrealistic | ERROR: MSLP outside the realistic surface range; WARNING: Middle-cloud layer needs review |
+| STR-15 | Duplicated MSLP | ERROR: Duplicate MSLP group; WARNING: Middle-cloud layer needs review |
+| STR-16 | Weather duplicated | ERROR: Duplicate present/past-weather group; WARNING: Check ix against the weather group; WARNING: Middle-cloud layer needs review |
+| SEC-01 | No 333 | ERROR: Duplicate pressure-tendency group; ERROR: Duplicate main-cloud group; ERROR: Section 1 groups are out of order; ERROR: Reportable low-cloud group missing; WARNING: Middle-cloud layer needs review |
+| SEC-02 | 33311 accepted | WARNING: Middle-cloud layer needs review; WARNING: i7 24-hour rainfall needs confirmation |
 
 ### Copyable codes
 
@@ -60,7 +60,7 @@ Each example is a full input. Copy the exact code into the validator; use the **
 SIPH20 RPLC 241500 AAXX 24151 98327 32468 63401 10270 20233 39971 40144 50007 83570 333 56990 83620 =JD/AP
 ```
 
-**CLD-01 — Missing middle with definite >=3**
+**CLD-01 — Middle identified but Ns unverified (no definite omission)**
 
 ```text
 SIPH20 RPLC 241500 AAXX 24151 98327 32468 63401 10270 20233 39971 40144 50007 83570 333 56990 83620 =JD/AP
@@ -461,3 +461,15 @@ The companion **MANUAL_TEST_CATALOG.csv** contains the full static/dynamic-label
 For each test record: **Site URL / build label / date and UTC / station / pasted code / confirmed extra inputs / expected title and severity / actual title and severity / Pass-Fail / screenshot / notes**.
 
 **Important:** Source-based smoke tests validate parser behavior but do not replace checking original October field observations. The site and GitHub packages are review only until approved.
+
+## Consolidated acceptance: cases 1–7 (28 November 2026)
+
+- [ ] **CASE-01** — Apply height-ordered 1/3/5 thresholds, including CB extra reporting; N=6 and N=8 examples with CB Ns=1 and Sc Ns=3 request middle-layer verification without claiming individual Ns; lowest Stratus 1 plus subthreshold CB 1 leaves next selected threshold at 3.
+- [ ] **CASE-02** — With CL=5 and reported low Stratocumulus, DL=0 in 56009 is interpreted as stationary rather than absent; decode explains it.
+- [ ] **CASE-03** — N=2/Nh=2 with CM=7, no Section 3 middle group: no missing-middle warning or error because next selected threshold is 3 oktas.
+- [ ] **CASE-04** — N=5 and Nh=6 triggers the first ERROR `Low-cloud cover exceeds total cloud cover`; dependent missing-upper warning is deferred.
+- [ ] **CASE-05** — Nh=3/CL=5 with only a Section 3 middle cloud triggers ERROR `Reportable low-cloud group missing`.
+- [ ] **CASE-06** — Malformed 3971 at 15 UTC triggers ERROR `Station-pressure group missing or unusable`; six-character 401544 remains invalid MSLP.
+- [ ] **CASE-07** — Empty Section 5 `555 =` triggers ERROR `Empty Section 5`.
+
+Use `CONSOLIDATED_TEST_CASES.md` for full SYNOP inputs and `tests/consolidated-cases-1-to-7.test.mjs` for automated logic assertions. Earlier checklist expected results for upper-layer omission that assume definite Ns from N−Nh should be interpreted according to the consolidated correction, not treated as the final acceptance criterion.

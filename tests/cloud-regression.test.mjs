@@ -21,7 +21,7 @@ assert.match(missedIssue.suggestion,/87280/);
 
 const named=`AAXX 01001 98327 11456 80000 10200 20100 40000 50000 8562/ 333 88359=`;
 const namedResult=context.runValidation(named,{p3:null,p24:null,rainOccurred:false});
-const namedIssue=namedResult.issues.find(issue=>issue.group==="8562/ 88359");
+const namedIssue=namedResult.issues.find(issue=>issue.title==="Section 1 and reportable middle-cloud mismatch"&&issue.group==="8562/ 88359");
 assert.ok(namedIssue,"8562/ / 88359 mismatch must be detected");
 assert.match(namedIssue.detail,/Altostratus opacus or Nimbostratus/);
 assert.match(namedIssue.detail,/Altocumulus/);
@@ -103,14 +103,14 @@ assert.ok(lateMonthlyRain.issues.some(issue=>issue.title==="Section 5 monthly-ra
 
 console.log("cloud, pressure, and additional-error regression checks passed");
 
-// 24 Nov 2026: the missing middle-cloud layer can be proved by N, Nh,
-// CM, CH and the absence of a Section 3 middle-cloud group.
+// Revised after observer review: N-Nh cannot establish an individual missing
+// middle-cloud Ns or the next 1-3-5 height-ordered selection slot.
 const missingMiddle=`SIPH20 RPLC 241500 AAXX 24151 98327 32468 63401 10270 20233 39971 40144 50007 83570 333 56990 83620=JD/AP`;
 const missingMiddleResult=context.runValidation(missingMiddle,{p3:null,p24:null,rainOccurred:false});
-const missingMiddleIssue=missingMiddleResult.issues.find(issue=>issue.title==="Reportable middle-cloud group missing");
-assert.ok(missingMiddleIssue,"must flag missing reportable middle cloud when N=6, Nh=3, CM=7 and CH=0");
-assert.match(missingMiddleIssue.detail,/at least 3 oktas must be middle cloud/i);
-assert.match(missingMiddleIssue.suggestion,/insert a middle-cloud 8NsChshs group/);
+const missingMiddleIssue=missingMiddleResult.issues.find(issue=>issue.title==="Middle-cloud layer needs review");
+assert.ok(missingMiddleIssue,"must request middle cloud review when N=6, Nh=3, CM=7 and CH=0");
+assert.match(missingMiddleIssue.detail,/next ordinary selected layer requires at least 3 oktas/i);
+assert.match(missingMiddleIssue.suggestion,/Verify the observed middle-cloud Ns/);
 
 const sufficientMiddle=`SIPH20 RPLC 241500 AAXX 24151 98327 32468 63401 10270 20233 39971 40144 50007 83570 333 56990 83620 83460=JD/AP`;
 assert.ok(!context.runValidation(sufficientMiddle,{p3:null,p24:null,rainOccurred:false}).issues.some(issue=>issue.title==="Reportable middle-cloud group missing"),"a reported middle cloud satisfies this omission check");
