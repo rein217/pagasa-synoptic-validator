@@ -13,7 +13,7 @@
 
 window.SYNOP_RULESET_CONFIG = Object.freeze({
   // Displayed in the page header and successful validation message.
-  version: "v0.16.6-review",
+  version: "v0.16.6-QA2-review",
 
   temperature: {
     // Flag an absolute change greater than 5.0°C over the previous 3 hours.

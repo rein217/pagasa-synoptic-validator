@@ -43,6 +43,12 @@ function history(){const h={p3:n($("p3").value),p24:n($("p24").value),rainOccurr
    h.pressureReference3hTime=time-3*3600000;
    h.pressureReference24hTime=time-24*3600000;
    h.currentTime=time;
+   // QA2: past weather is evaluated over the preceding six hours at main
+   // observations or three hours at intermediate observations. A saved
+   // intermediate report can establish weather missed by the current ww.
+   h.pastWeatherWindowHours=rainfallHours(p);
+   h.savedWeatherObservations=H.weatherObservations(p.station,time-rainfallHours(p)*3600000,time);
+
    const previous=H.dryBulb(p.station,time-3*3600000);
    if(previous!==null){h.previousDryBulbTenths=previous;h.previousDryBulbTime=time-3*3600000;}
    if(hour===window.SYNOP_RULESET_CONFIG.schedule.minimumTemperatureHour){
@@ -151,6 +157,15 @@ function saveCurrentMslp(code,result){const p=result.p,time=H.timestamp(p,$("obs
  const duration={1:6,2:12,3:18,4:24,5:1,6:2,7:3,8:9,9:15};
  for(const g of [...p.sec1.slice(2),...p.sec3])if(/^6\d{4}$/.test(g)&&Number(g.slice(1,4))>0&&duration[g[4]]&&!result.issues.some(x=>x.severity==='error'&&String(x.group||'').split(' ').includes(g)))intervals.push({start:time-duration[g[4]]*3600000,source:g});
  patch.rainEvidence=intervals;
+ // QA2: save the observed 7wwW1W2 with the normal observation record.
+ // Reject missing, malformed and duplicate 7-groups; do not overwrite a
+ // trusted saved weather observation with an invalid or contradictory code.
+ const weatherGroups=p.sec1.slice(2).filter(g=>/^7[0-9\/]{4}$/.test(g));
+ if(weatherGroups.length===1&&/^7\d{4}$/.test(weatherGroups[0])&&
+    !result.issues.some(x=>x.severity==='error'&&/Duplicate present\/past-weather group|Past-weather indicators out of order|Past weather conflicts with saved observations/.test(x.title))){
+   const g=weatherGroups[0];patch.weather={group:g,ww:Number(g.slice(1,3)),w1:Number(g[3]),w2:Number(g[4])};
+ }
+
  const h=history(),hour=Number(p.yy.slice(2,4));if(rainfallHours(p)===6){if(!h.rain6?.invalid)patch.rain6=h.rain6||null;}else if(!h.rain3?.invalid)patch.rain3=h.rain3||null;
  let saved=H.save(p.station,time,patch);
  rainfallRows.forEach((r,i)=>{if(r.future)return;const v=H.rainValue($("rainPeriod"+i)?.value||"");if(!v?.invalid)saved=H.save(p.station,r.time,{rain6:v||null})&&saved;});
