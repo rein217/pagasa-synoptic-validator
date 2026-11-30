@@ -1,3 +1,4 @@
+- Mobile rainfall entry: kept the 24-hour review field in the rainfall dialog and added one-tap **T — Trace**, **0 — No rain**, and **Clear** controls for the main 3-hour/6-hour exact-rainfall field so phone users no longer need an alphabetic keyboard.
 ## v0.16.6 Consolidated QA 2 (review, 29 November 2026)
 
 - Added Case 8 weather history / W1W2 consistency and 3h/6h observation-window cross-checks.

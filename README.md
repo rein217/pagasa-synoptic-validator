@@ -1,3 +1,4 @@
+- Mobile rainfall entry: kept the 24-hour review field in the rainfall dialog and added one-tap **T — Trace**, **0 — No rain**, and **Clear** controls for the main 3-hour/6-hour exact-rainfall field so phone users no longer need an alphabetic keyboard.
 # PAGASA SYNOP Validator — v0.16.6 Consolidated QA 2 REVIEW
 
 **Review build, not yet approved or deployed.** Based on the complete consolidated QA 1 GitHub-ready package. Contains all original Cases 1–7, plus Case 8 present/past weather history validation. Existing rules, alarm, UI, weather/rainfall/pressure history keys and functions are preserved.

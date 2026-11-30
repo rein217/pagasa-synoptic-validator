@@ -11,7 +11,7 @@
 <body>
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true">≋</span><div><strong>PAGASA SYNOP Validator</strong><small>WMO FM 12 · PAGASA practices</small></div></div>
-    <a class="status-pill status-link" href="ruleset.html" aria-label="Open and download Ruleset v0.16.6-QA2-review">Ruleset v0.16.6-QA2-review</a>
+    <a class="status-pill status-link" href="ruleset.html" aria-label="Open and download Ruleset v0.16.6">Ruleset v0.16.6</a>
   </header>
 
   <main>
@@ -38,7 +38,7 @@
         </div>
         <p class="field-note">Pressure readings stay in this browser for 36 hours after saving. Tayabas (98427) and Tanay (98433) use station pressure for both differences. Other stations use MSLP. Review autofilled values before validating.</p>
         <label class="check-row"><input id="rainOccurred" type="checkbox"><span id="rainOccurredLabel">Rainfall occurred during the previous 6 hours</span></label>
-        <label id="rain6Wrap" class="exact-rain-input" hidden><span id="rainAmountLabel">Exact rainfall during the previous 6 hours (mm)</span><input id="rain6" type="text" inputmode="decimal" placeholder="e.g. 0.5, 7.0, T or Trace"></label>
+        <div id="rain6Wrap" class="exact-rain-input" hidden><label for="rain6" id="rainAmountLabel">Exact rainfall during the previous 6 hours (mm)</label><input id="rain6" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 0.5, 7.0 or Trace"><div class="rain-quick-actions" role="group" aria-label="Quick rainfall amounts"><button type="button" class="rain-quick-button" data-rain-target="rain6" data-rain-value="Trace">T — Trace</button><button type="button" class="rain-quick-button" data-rain-target="rain6" data-rain-value="0">0 — No rain</button><button type="button" class="rain-quick-button" data-rain-target="rain6" data-rain-value="">Clear</button></div></div>
         <p id="rainPeriodNote" class="field-note">Matching 3- or 6-hour rainfall selects the checkbox automatically. A 24-hour total alone does not. You can change the selection; T and Trace are accepted.</p>
         <p class="field-note">The 3-hour difference checks the sign category of <code>a</code> and the magnitude in <code>ppp</code>. At 00 and 12 UTC, the 24-hour value checks the Section 3 <code>58/59</code> group.</p>
       </div>

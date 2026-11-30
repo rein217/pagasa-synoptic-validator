@@ -32,3 +32,19 @@ main > .alarm-toolbar, main > .alarm-reminder{grid-column:1 / -1}
 .code-actions .code-action-button:active{transform:translateY(1px)}
 .code-actions .code-action-button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
 @media(max-width:520px){.input-label-row{align-items:flex-start;flex-wrap:wrap}.input-label-row>label{flex-basis:100%}.code-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;gap:10px}.code-actions .code-action-button{width:100%;min-height:48px;padding:11px 8px}}
+
+/* Mobile rainfall controls: maintain numeric/decimal keyboard for amounts,
+   with explicit tactile shortcuts for Trace, zero and clearing the field. */
+.rain24-inline[hidden],.exact-rain-input[hidden]{display:none!important}
+.rain24-inline{max-width:none;margin-top:16px;padding:13px;border-radius:11px;border:1px solid #d3e1e7;background:#fff}
+.exact-rain-input label{display:block;font-weight:700;margin-bottom:7px;color:#304a5a}
+.exact-rain-input input{display:block;width:100%;min-width:0;font-size:16px!important}
+.rain-quick-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.rain-quick-button{background:#fff;color:#16445c;border:1px solid #9db9c7;border-radius:9px;min-height:44px;padding:8px 12px;font:inherit;font-size:.82rem;font-weight:750;cursor:pointer;touch-action:manipulation}
+.rain-quick-button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.rain-quick-button:active{background:#e6f7fa}
+.rain-quick-button:disabled{opacity:.45;cursor:not-allowed}
+#rainDialog .rain-row{grid-template-columns:minmax(0,1fr) minmax(105px,120px)}
+.rain-row-actions{grid-column:2;margin-top:0;flex-wrap:nowrap;gap:5px}
+.rain-row-actions .rain-quick-button{min-height:38px;padding:6px 9px;font-size:.73rem}
+@media(max-width:560px){.exact-rain-input{max-width:none}.rain-quick-button{flex:1 1 auto;min-width:0}.rain24-inline{padding:12px}.rain-row{min-width:0}.rain-row-actions .rain-quick-button{flex:1}}

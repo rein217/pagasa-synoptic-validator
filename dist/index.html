@@ -6,12 +6,12 @@
   <title>PAGASA SYNOP Code Validator</title>
   <meta name="description" content="Operational WMO FM 12 SYNOP code checks with pressure-history validation.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%230b2d48'/%3E%3Cpath d='M10 36c8-12 15 12 23 0s15 12 22 0' fill='none' stroke='%235bd0e6' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M13 20h38' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/styles.css?v=0.16.6-QA2-review">
+  <link rel="stylesheet" href="css/styles.css?v=0.16.6-mobile-rain-1">
 </head>
 <body>
   <header class="topbar">
     <div class="brand"><span class="mark" aria-hidden="true">≋</span><div><strong>PAGASA SYNOP Validator</strong><small>WMO FM 12 · PAGASA practices</small></div></div>
-    <a class="status-pill status-link" href="ruleset.html" aria-label="Open and download Ruleset v0.16.6-QA2-review">Ruleset v0.16.6-QA2-review</a>
+    <a class="status-pill status-link" href="ruleset.html" aria-label="Open and download Ruleset v0.16.6">Ruleset v0.16.6</a>
   </header>
 
   <main>
@@ -38,8 +38,11 @@
         </div>
         <p class="field-note">Pressure readings stay in this browser for 36 hours after saving. Tayabas (98427) and Tanay (98433) use station pressure for both differences. Other stations use MSLP. Review autofilled values before validating.</p>
         <label class="check-row"><input id="rainOccurred" type="checkbox"><span id="rainOccurredLabel">Rainfall occurred during the previous 6 hours</span></label>
-        <label id="rain6Wrap" class="exact-rain-input" hidden><span id="rainAmountLabel">Exact rainfall during the previous 6 hours (mm)</span><input id="rain6" type="text" inputmode="decimal" placeholder="e.g. 0.5, 7.0, T or Trace"></label>
+        <div id="rain6Wrap" class="exact-rain-input" hidden><label for="rain6" id="rainAmountLabel">Exact rainfall during the previous 6 hours (mm)</label><input id="rain6" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 0.5, 7.0 or Trace"><div class="rain-quick-actions" role="group" aria-label="Quick rainfall amounts"><button type="button" class="rain-quick-button" data-rain-target="rain6" data-rain-value="Trace">T — Trace</button><button type="button" class="rain-quick-button" data-rain-target="rain6" data-rain-value="0">0 — No rain</button><button type="button" class="rain-quick-button" data-rain-target="rain6" data-rain-value="">Clear</button></div></div>
         <p id="rainPeriodNote" class="field-note">Matching 3- or 6-hour rainfall selects the checkbox automatically. A 24-hour total alone does not. You can change the selection; T and Trace are accepted.</p>
+        <!-- A direct 24-hour field avoids an unnecessary "not verified" notice
+             when an observer has a confirmed total but incomplete stored periods. -->
+        <div id="rain24Wrap" class="exact-rain-input rain24-inline" hidden><label for="rain24">Measured rainfall in the preceding 24 hours (mm)</label><input id="rain24" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 14.1, 0 or Trace"><div class="rain-quick-actions" role="group" aria-label="Quick 24-hour rainfall amounts"><button type="button" class="rain-quick-button" data-rain-target="rain24" data-rain-value="Trace">T — Trace</button><button type="button" class="rain-quick-button" data-rain-target="rain24" data-rain-value="0">0 — No rain</button><button type="button" class="rain-quick-button" data-rain-target="rain24" data-rain-value="">Clear</button></div><p class="field-note">Shown at 00 UTC. Enter the measured total when available; zero, Trace and decimals are supported. Missing is not zero.</p></div>
         <p class="field-note">The 3-hour difference checks the sign category of <code>a</code> and the magnitude in <code>ppp</code>. At 00 and 12 UTC, the 24-hour value checks the Section 3 <code>58/59</code> group.</p>
       </div>
 
@@ -51,7 +54,7 @@
         <h2 id="rainDialogTitle">Rainfall review</h2><p id="rainDayLabel" class="field-note"></p>
         <section id="rainReview"><p class="field-note">Review exact six-hour totals. Missing is not zero. Intermediate rainfall is supporting evidence and is not added again.</p>
           <div id="rainRows"></div><p id="rainTotal" class="rain-total" role="status"></p>
-          <label id="rain24Wrap">Measured 24-hour total, if needed (mm)<input id="rain24" type="text" inputmode="decimal" placeholder="Optional: confirmed total or Trace"></label>
+          <p class="field-note">For the measured 24-hour total, use the field on the main observation form (visible at 00 UTC).</p>
           <p class="field-note">Saved locally for 8 days. Mixed trace and measurable rain needs a confirmed 24-hour total. Save and close, then validate the observation.</p>
         </section><p id="rainPopupStatus" role="status"></p>
         <div class="actions"><button id="saveRainReview" class="button primary" type="button">Save and close</button><button id="closeRainReview" class="button ghost" type="button">Close</button></div>
@@ -70,7 +73,7 @@
   <script src="js/ruleset-config.js?v=0.16.6-QA2-review"></script>
   <script src="js/ruleset.js?v=0.16.6-QA2-review"></script>
   <script src="js/history.js?v=0.16.6-QA2-review"></script>
-  <script src="js/app.js?v=0.16.6-QA2-review"></script>
+  <script src="js/app.js?v=0.16.6-mobile-rain-1"></script>
   <script src="js/alarm.js?v=0.16.6-QA2-review"></script>
 </body>
 </html>
