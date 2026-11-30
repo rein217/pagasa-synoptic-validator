@@ -43,6 +43,12 @@ function history(){const h={p3:n($("p3").value),p24:n($("p24").value),rainOccurr
    h.pressureReference3hTime=time-3*3600000;
    h.pressureReference24hTime=time-24*3600000;
    h.currentTime=time;
+   // QA2: past weather is evaluated over the preceding six hours at main
+   // observations or three hours at intermediate observations. A saved
+   // intermediate report can establish weather missed by the current ww.
+   h.pastWeatherWindowHours=rainfallHours(p);
+   h.savedWeatherObservations=H.weatherObservations(p.station,time-rainfallHours(p)*3600000,time);
+
    const previous=H.dryBulb(p.station,time-3*3600000);
    if(previous!==null){h.previousDryBulbTenths=previous;h.previousDryBulbTime=time-3*3600000;}
    if(hour===window.SYNOP_RULESET_CONFIG.schedule.minimumTemperatureHour){
@@ -124,10 +130,10 @@ function rainPeriodLabel(end){const start=end-6*3600000,a=new Date(start),b=new 
 function syncRainReview(load=false){
  const p=parseCode($("synopCode").value),hour=Number(p.yy.slice(2,4)),time=H.timestamp(p,$("obsDate").value),main=[0,6,12,18].includes(hour),show=/^\d{5}$/.test(p.yy)&&/^\d{5}$/.test(p.station);
  $("rainCard").hidden=!show;$("rain6Wrap").hidden=!show||!$("rainOccurred").checked;const duration=main?6:3;$("rainOccurredLabel").textContent=`Rainfall occurred during the previous ${duration} hours`;$("rainAmountLabel").textContent=`Exact rainfall during the previous ${duration} hours (mm)`;$("rainPeriodNote").textContent=`Matching ${duration}-hour rainfall automatically selects the checkbox; you can change it. Enter the exact amount or T / Trace. A 24-hour total alone does not select it.`;$("rain24Wrap").hidden=hour!==0;$("rainReview").hidden=false;if(!show)return;
- if(load){$("rain6").value=H.rainText(time===null?null:H.find(p.station,time)?.[main?"rain6":"rain3"]);$("rain24").value="";}
+ if(load){const saved=time===null?null:H.find(p.station,time);$("rain6").value=H.rainText(saved?.[main?"rain6":"rain3"]);$("rain24").value=hour===0?H.rainText(saved?.rain24):"";}
  $("historyStatus").textContent=time===null?"Confirm the UTC date before reviewing or saving rainfall.":"Rainfall records: 8 days in this browser. Pressure: 36 hours.";
  if(time!==null&&load){rainfallRows=H.dayRows(p.station,time);$("rainDayLabel").textContent=`Station ${p.station}: ${hour===0?'previous UTC day':'current UTC day so far'}. ${rainDateLabel(rainfallRows[0].time-6*3600000,true)}`;
- $("rainRows").innerHTML=rainfallRows.map((r,i)=>{const period=rainPeriodLabel(r.time);return `<label class="rain-row"><span>${period}<small>${r.future?"Not yet completed":r.rain?"Saved exact amount":r.evidence?"Rain confirmed; exact amount missing":"Missing amount"}</small></span><input id="rainPeriod${i}" aria-label="Rainfall for ${period}" value="${H.rainText(r.rain)}" ${r.future?'disabled':''} placeholder="0 / mm / Trace"></label>`;}).join('');}
+ $("rainRows").innerHTML=rainfallRows.map((r,i)=>{const period=rainPeriodLabel(r.time);return `<label class="rain-row"><span>${period}<small>${r.future?"Not yet completed":r.rain?"Saved exact amount":r.evidence?"Rain confirmed; exact amount missing":"Missing amount"}</small></span><input id="rainPeriod${i}" aria-label="Rainfall for ${period}" value="${H.rainText(r.rain)}" ${r.future?'disabled':''} placeholder="0 / mm / Trace"><span class="rain-quick-actions rain-row-actions"><button type="button" class="rain-quick-button" data-rain-target="rainPeriod${i}" data-rain-value="Trace" ${r.future?'disabled':''}>T — Trace</button><button type="button" class="rain-quick-button" data-rain-target="rainPeriod${i}" data-rain-value="0" ${r.future?'disabled':''}>0</button></span></label>`;}).join('');}
  if(time===null){rainfallRows=[];$("rainRows").innerHTML="";}updateRainTotal();
 }
 function currentRainIndex(){const p=parseCode($("synopCode").value),time=H.timestamp(p,$("obsDate").value);return rainfallRows.findIndex(r=>r.time===time);}
@@ -151,7 +157,20 @@ function saveCurrentMslp(code,result){const p=result.p,time=H.timestamp(p,$("obs
  const duration={1:6,2:12,3:18,4:24,5:1,6:2,7:3,8:9,9:15};
  for(const g of [...p.sec1.slice(2),...p.sec3])if(/^6\d{4}$/.test(g)&&Number(g.slice(1,4))>0&&duration[g[4]]&&!result.issues.some(x=>x.severity==='error'&&String(x.group||'').split(' ').includes(g)))intervals.push({start:time-duration[g[4]]*3600000,source:g});
  patch.rainEvidence=intervals;
- const h=history(),hour=Number(p.yy.slice(2,4));if(rainfallHours(p)===6){if(!h.rain6?.invalid)patch.rain6=h.rain6||null;}else if(!h.rain3?.invalid)patch.rain3=h.rain3||null;
+ // QA2: save the observed 7wwW1W2 with the normal observation record.
+ // Reject missing, malformed and duplicate 7-groups; do not overwrite a
+ // trusted saved weather observation with an invalid or contradictory code.
+ const weatherGroups=p.sec1.slice(2).filter(g=>/^7[0-9\/]{4}$/.test(g));
+ if(weatherGroups.length===1&&/^7\d{4}$/.test(weatherGroups[0])&&
+    !result.issues.some(x=>x.severity==='error'&&/Duplicate present\/past-weather group|Past-weather indicators out of order|Past weather conflicts with saved observations/.test(x.title))){
+   const g=weatherGroups[0];patch.weather={group:g,ww:Number(g.slice(1,3)),w1:Number(g[3]),w2:Number(g[4])};
+ }
+
+ const h=history(),hour=Number(p.yy.slice(2,4));
+ // Preserve a confirmed 24-hour amount at this station/time, including zero
+ // and Trace. It is never inferred from a missing six-hour period.
+ if(hour===0 && h.rain24 && !h.rain24.invalid)patch.rain24=h.rain24;
+ if(rainfallHours(p)===6){if(!h.rain6?.invalid)patch.rain6=h.rain6||null;}else if(!h.rain3?.invalid)patch.rain3=h.rain3||null;
  let saved=H.save(p.station,time,patch);
  rainfallRows.forEach((r,i)=>{if(r.future)return;const v=H.rainValue($("rainPeriod"+i)?.value||"");if(!v?.invalid)saved=H.save(p.station,r.time,{rain6:v||null})&&saved;});
  $("historyStatus").textContent=saved?"History saved in this browser. Review exact amounts before using the total.":"This browser could not save history. Check its storage settings.";
@@ -178,7 +197,21 @@ $("synopCode").addEventListener("scroll",syncCodeScroll);
 if(window.ResizeObserver)new ResizeObserver(syncCodeScroll).observe($("synopCode"));
 $("rainRows").addEventListener("input",e=>{if(e.target.id==='rainPeriod'+currentRainIndex())$("rain6").value=e.target.value;updateRainTotal();lastValidatedCode="";highlightCode();});
 $("rain6").addEventListener("input",()=>{lastValidatedCode="";highlightCode();if($("rainPeriod"+currentRainIndex()))$("rainPeriod"+currentRainIndex()).value=$("rain6").value;updateRainTotal();});
+// Mobile: a decimal keyboard cannot enter T, so these accessible controls
+// set Trace/zero without requiring an alphabetic keyboard. Dispatch input
+// to reuse the established synchronization and validation event handlers.
+document.addEventListener('click',event=>{
+ const button=event.target.closest('button[data-rain-target]');
+ if(!button||button.disabled)return;
+ const target=$(button.dataset.rainTarget);
+ if(!target||target.disabled)return;
+ target.value=button.dataset.rainValue;
+ target.dispatchEvent(new Event('input',{bubbles:true}));
+ lastValidatedCode='';highlightCode();
+});
+
 ["p3","p24","rain24"].forEach(id=>$(id).addEventListener("change",()=>{lastValidatedCode="";highlightCode();}));
+$("rain24").addEventListener('input',()=>{lastValidatedCode='';highlightCode();});
 $("rainOccurred").addEventListener("change",()=>{syncRainReview(false);lastValidatedCode="";highlightCode();});
 $("obsDate").addEventListener("change",()=>{lastValidatedCode="";highlightCode();["p3","p24"].forEach(id=>{$(id).value="";});fillPressureHistory();syncRainReview(true);});
 // Batch B — detect the report time and show the 24-hour field when needed.

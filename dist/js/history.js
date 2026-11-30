@@ -14,6 +14,14 @@
  // are saved, and the existing eight-day retention limit applies.
  function dryBulb(station,time){const e=find(station,time);return Number.isInteger(e?.dryBulbTenths)?e.dryBulbTenths:null;}
  function dayDryBulbs(station,start,end){return read().filter(e=>e.station===station&&e.time>=start&&e.time<=end&&Number.isInteger(e.dryBulbTenths)).sort((a,b)=>a.time-b.time).map(e=>({time:e.time,tenths:e.dryBulbTenths}));}
+ // QA2: past weather evidence is stored alongside the existing per-station UTC
+ // observation. Retain the same storage key so earlier pressure/rainfall data survives.
+ // Only valid weather codes are saved; absence of a record is UNKNOWN, not dry.
+ function weatherObservations(station,start,end){
+  return read().filter(e=>e.station===station&&e.time>start&&e.time<end&&e.weather&&/^7\d{4}$/.test(e.weather.group))
+   .sort((a,b)=>a.time-b.time).map(e=>({time:e.time,group:e.weather.group,ww:e.weather.ww,w1:e.weather.w1,w2:e.weather.w2}));
+ }
+ function weatherAt(station,time){const e=find(station,time);return e?.weather&&/^7\d{4}$/.test(e.weather.group)?e.weather:null;}
  function rainValue(text){const v=String(text).trim().toLowerCase();if(!v)return null;if(v==='trace'||v==='t')return {trace:true,tenths:null};if(!/^\d+(?:\.\d)?$/.test(v))return {invalid:true};const n=Number(v);if(!Number.isFinite(n)||n>9999)return {invalid:true};return {trace:false,tenths:Math.round(n*10)};}
  function rainText(value){return !value?'':value.trace?'Trace':(value.tenths/10).toFixed(1);}
  function rainRows(station,time){return [18,12,6,0].map(hours=>{const t=time-hours*3600000,e=find(station,t);return {time:t,rain:e?.rain6||null};});}
@@ -23,5 +31,5 @@
  function threeHourReadings(station,start,end){return read().filter(e=>e.station===station&&e.time>start&&e.time<end&&e.time-3*3600000>=start&&new Date(e.time).getUTCHours()%6===3&&e.rain3&&!e.rain3.invalid&&!e.rain3.trace&&Number.isInteger(e.rain3.tenths)&&e.rain3.tenths>=0).map(e=>({time:e.time,tenths:e.rain3.tenths}));}
  function dayRows(station,time){const d=new Date(time),end=d.getUTCHours()===0?time:Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1);return rainRows(station,end).map(r=>({...r,future:r.time>time,evidence:wetEvidence(station,r.time-6*3600000,r.time).length>0}));}
  function total(values){if(values.some(v=>!v||v.invalid))return null;if(values.some(v=>v.trace)){if(values.every(v=>v.trace||v.tenths===0))return {trace:true,tenths:null};return {needsMeasuredTotal:true};}return {trace:false,tenths:values.reduce((s,v)=>s+v.tenths,0)};}
- window.SynopHistory=Object.freeze({timestamp,guessDate,find,save,pressure,dryBulb,dayDryBulbs,rainValue,rainText,rainRows,dayRows,wetEvidence,threeHourReadings,total});
+ window.SynopHistory=Object.freeze({timestamp,guessDate,find,save,pressure,dryBulb,dayDryBulbs,weatherObservations,weatherAt,rainValue,rainText,rainRows,dayRows,wetEvidence,threeHourReadings,total});
 })();

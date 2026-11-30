@@ -204,6 +204,76 @@ function rainfallEvidenceFromParsed(p){
   return evidence;
 }
 
+// QA2 — WMO 4561 past-weather categories supported by station ww codes.
+// These are reported phenomena, not rates inferred from rainfall totals.
+// ww 20–29 refer to phenomena in the preceding hour, but are less definitive
+// about precise timing; those cases are left for manual review.
+function presentWeatherCategory(ww){
+ if(!Number.isInteger(ww)||ww<0||ww>99)return null;
+ if(ww===17||(ww>=91&&ww<=99))return 9;
+ if((ww>=80&&ww<=90))return 8;
+ if(ww>=70&&ww<=79)return 7;
+ if(ww>=60&&ww<=69)return 6;
+ if(ww>=50&&ww<=59)return 5;
+ if(ww>=40&&ww<=49)return 4;
+ if(ww>=30&&ww<=39)return 3;
+ return null;
+}
+function weatherCategoryLabel(category){
+ return ({3:'dust/sand or blowing snow',4:'fog or haze',5:'drizzle',6:'rain',7:'snow or mixed precipitation',8:'showers',9:'thunderstorm'})[category]||`category ${category}`;
+}
+function assessPastWeather(issues,weather7,history,p,hour){
+ if(!/^7\d{4}$/.test(weather7||''))return;
+ const ww=Number(weather7.slice(1,3)),w1=Number(weather7[3]),w2=Number(weather7[4]);
+ const windowHours=[0,6,12,18].includes(hour)?6:3;
+ const timeLabel=`preceding ${windowHours}-hour past-weather period`;
+ if(w1<w2){
+   addIssue(issues,'error','Past-weather indicators out of order',`${weather7} has W1=${w1}, W2=${w2}. Under WMO past-weather ordering, the higher applicable figure must appear in W1.`,weather7,'Verify the observed past phenomena and enter the higher applicable figure as W1; do not simply swap codes if either was incorrectly observed.');
+ }
+ // Evidence at intermediate times is a definite snapshot within the past
+ // window; a previous record's W1/W2 is eligible only when its OWN past
+ // period falls wholly inside the current window (e.g., 21 UTC -> 00 UTC).
+ const snapshots=Array.isArray(history.savedWeatherObservations)?history.savedWeatherObservations:[];
+ const currentTime=Number.isFinite(history.currentTime)?history.currentTime:null;
+ const start=currentTime===null?null:currentTime-windowHours*3600000;
+ const observed=new Map();
+ function record(cat,entry){if(cat>=3&&cat<=9){if(!observed.has(cat))observed.set(cat,[]);observed.get(cat).push(entry);}}
+ for(const e of snapshots){
+   if(!e||!Number.isFinite(e.time)||start!==null&&!(e.time>start&&e.time<currentTime))continue;
+   const cat=presentWeatherCategory(Number(e.ww));
+   if(cat!==null)record(cat,e);
+   // Past-weather interval is assumed 3 h at intermediate reports, 6 h at
+   // main reports, independent of the current report's rain accumulation.
+   const savedHour=new Date(e.time).getUTCHours();
+   const prevHours=[0,6,12,18].includes(savedHour)?6:3;
+   if(start!==null&&e.time-prevHours*3600000>=start){
+     for(const c of [e.w1,e.w2])if(Number.isInteger(c))record(c,e);
+   }
+ }
+ const evidenced=[...observed.keys()].sort((a,b)=>b-a);
+ const coded=[w1,w2];
+ // Only the two highest *established* categories must be represented.
+ // A third, lower category can be legitimately omitted (e.g. 9 + 8 outrank 6).
+ const omitted=evidenced.slice(0,2).filter(c=>!coded.includes(c));
+ if(omitted.length){
+   const strongest=evidenced.slice(0,2),strongestText=strongest.map(c=>`${c} (${weatherCategoryLabel(c)})`).join(' and ');
+   const sources=[...new Set(omitted.flatMap(c=>observed.get(c)||[]).map(e=>e.group))].join(', ');
+   const expected=strongest.length===2?`${strongest[0]}${strongest[1]}`:strongest.length===1?`${strongest[0]}${strongest[0]}`:null;
+   addIssue(issues,'error','Past weather conflicts with saved observations',`${weather7} reports W1W2=${w1}${w2}, but saved observation(s) ${sources} establish ${strongestText} within the ${timeLabel}. The observed significant weather is not represented by W1/W2.`,weather7,`Recheck the observation log and correct W1W2; ${expected?`a candidate based on saved significant-weather categories is ${expected}`:'use the confirmed categories'}, subject to other weather during the period.`);
+ }else{
+   // The accumulated amount does not distinguish rain from showers or tell
+   // WHEN it fell. Ask for verification if W1/W2 exclude all precipitation
+   // and the current report indicates a measurable or trace wet period.
+   const codedPrecip=w1>=5||w2>=5;
+   const hasWet=periodRainfallEvidenceFromParsed(p).length>0||history.savedWet6===true||history.savedWetPeriod===true||history.rainOccurred===true&&history.rain6&&(!history.rain6.invalid)&&(history.rain6.trace||history.rain6.tenths>0)||history.rainOccurred===true&&history.rain3&&(!history.rain3.invalid)&&(history.rain3.trace||history.rain3.tenths>0);
+   // Even when present ww indicates rain, it does not substitute for W1/W2;
+   // but insufficient time-resolved evidence must not become an ERROR.
+   if(!codedPrecip&&hasWet&&evidenced.length===0){
+     addIssue(issues,'warning','Rainfall and past weather need verification',`${weather7} reports W1W2=${w1}${w2}; rainfall occurred, but saved weather observations do not establish the weather type and timing over the ${timeLabel}. Present ww=${String(ww).padStart(2,'0')} cannot by itself confirm past-weather coding.`,weather7,'Verify the log for rain, showers and thunderstorms during the past-weather period, then correct W1W2 only if the observations support it.');
+   }
+ }
+}
+
 // Auto-selection uses only the current reporting period, never the 24-hour total.
 function periodRainfallEvidenceFromParsed(p){
   const hour=Number(p.yy.slice(2,4));if(!/^\d{5}$/.test(p.yy))return [];
@@ -382,6 +452,7 @@ function validate(raw, history={}) {
     const pastSupportsRain=[w1,w2].some(w=>w>=5&&w<=9);
     if(!presentSupportsRain&&!pastSupportsRain) addIssue(issues,"warning","Rainfall is not supported by present or past weather",`Rainfall was marked as having occurred, but ${weather7} does not show precipitation in ww or W1/W2.`,weather7,"Review the rainfall checkbox and the 7wwW1W2 group against the observation.");
   }
+  assessPastWeather(issues,weather7,history,p,hour);
   if(history.rainOccurred===true&&!weather7) addIssue(issues,"warning","Rainfall weather cross-check unavailable","Rainfall was marked as having occurred, but no 7wwW1W2 group is available to support it with present or past weather.",p.sec1[0],"Review ix and include the 7-group when required by the observation.");
   if(weather7&&/^\d{5}$/.test(p.sec1[0]||"")){
     const vvCode=p.sec1[0].slice(3), visibility=visibilityRangeKm(vvCode), ww=Number(weather7.slice(1,3));

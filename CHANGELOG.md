@@ -1,3 +1,11 @@
+- Mobile rainfall entry: kept the 24-hour review field in the rainfall dialog and added one-tap **T — Trace**, **0 — No rain**, and **Clear** controls for the main 3-hour/6-hour exact-rainfall field so phone users no longer need an alphabetic keyboard.
+## v0.16.6 Consolidated QA 2 (review, 29 November 2026)
+
+- Added Case 8 weather history / W1W2 consistency and 3h/6h observation-window cross-checks.
+- Reuses browser-local station/UTC timestamp, preserving existing storage key.
+- Errors for definite significant past-weather contradictions and W1W2 ordering; warnings for wet reporting periods with inadequate weather history.
+- Added automated regression cases and consolidated addendum; no production deployment.
+
 ## v0.16.6-review - rainfall omission patch (2026-11-21)
 See RAINFALL_OMISSION_REVIEW.md. Targeted Section 3 `7R24R24R24R24` and Section 5 `2RRRR` missing-group errors; evidence-aware warnings; insertion cursor and tests. No deployment.
 

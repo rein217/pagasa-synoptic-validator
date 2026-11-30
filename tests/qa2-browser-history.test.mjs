@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const store=new Map();const localStorage={getItem:k=>store.has(k)?store.get(k):null,setItem:(k,v)=>store.set(k,v)};
+const ctx={console,Date,localStorage};ctx.window=ctx;vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(new URL('../dist/js/history.js',import.meta.url),'utf8'),ctx);
+const H=ctx.SynopHistory,now=Date.now(),h3=3*3600000;
+const t=now-3*h3;
+assert.equal(H.save('98327',t,{mslp:1009.1,rain3:{tenths:2,trace:false}}),true);
+assert.equal(H.save('98327',t,{weather:{group:'79581',ww:95,w1:8,w2:1}}),true);
+assert.equal(H.find('98327',t).mslp,1009.1,'weather update must preserve saved pressure');
+assert.equal(H.find('98327',t).rain3.tenths,2,'weather update must preserve rainfall');
+assert.equal(H.weatherAt('98327',t).group,'79581');
+assert.equal(H.weatherObservations('98327',t-h3,t+h3).length,1);
+assert.equal(H.weatherObservations('98327',t,t+h3).length,0,'period boundary snapshots should not be treated as inside history window');
+assert.equal(H.weatherObservations('98328',t-h3,t+h3).length,0,'station history is isolated');
+assert.ok(store.get('pagasaSynopObservationHistoryV2').includes('79581'));
+console.log('Case 8 browser history persistence and backward compatibility passed');
